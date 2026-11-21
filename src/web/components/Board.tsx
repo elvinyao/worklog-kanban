@@ -1,11 +1,51 @@
 import { useEffect,useLayoutEffect,useRef,useState,type DragEvent,type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { api,errorText,type Card,type Snapshot } from '../api';
-import { keyboardCommand,type BoardFocus } from '../keyboard';
-import { dropIndex,moveLayout,type Move } from '../drag';
 import {useLanguage} from '../i18n';
 import type {MessageKey} from '../i18n/core';
 import { Preview } from './Preview';
+
+export type BoardFocus={kind:'card';id:string}|{kind:'column';id:string;index:number};
+export interface Move {id:string;columnId:string;index:number}
 export interface FocusRequest {target:BoardFocus;sequence:number}
+type Command={kind:'focus';target:BoardFocus}|{kind:'move';id:string;columnId:string;index:number}|{kind:'open';id:string}|{kind:'none'};
+
+function moveLayout(snapshot:Snapshot,move:Move):Snapshot{
+ const card=snapshot.cards.find(item=>item.id===move.id);
+ if(!card||!snapshot.columns.some(column=>column.id===move.columnId))return snapshot;
+ const destination=snapshot.cards.filter(item=>item.columnId===move.columnId&&item.id!==move.id);
+ destination.splice(Math.min(move.index,destination.length),0,{...card,columnId:move.columnId});
+ return {...snapshot,cards:snapshot.columns.flatMap(column=>(column.id===move.columnId?destination:snapshot.cards.filter(item=>item.columnId===column.id&&item.id!==move.id)).map((item,position)=>({...item,position})))};
+}
+function dropIndex(snapshot:Snapshot,draggedId:string,targetId:string,after:boolean):number{
+ const target=snapshot.cards.find(card=>card.id===targetId);if(!target)return 0;
+ const remaining=snapshot.cards.filter(card=>card.columnId===target.columnId&&card.id!==draggedId);
+ const index=remaining.findIndex(card=>card.id===targetId);return Math.max(0,index+(after?1:0));
+}
+function keyboardCommand(event:KeyboardEvent,snapshot:Snapshot,focus:BoardFocus):Command|null{
+ if(event.isComposing||event.keyCode===229||event.ctrlKey||event.metaKey||event.shiftKey)return null;
+ if(event.target instanceof HTMLElement&&(event.target.isContentEditable||event.target.closest('input,textarea,select,[role="textbox"]')))return null;
+ const card=focus.kind==='card'?snapshot.cards.find(item=>item.id===focus.id):undefined;
+ const columnId=card?.columnId??(focus.kind==='column'?focus.id:null);
+ const columnIndex=snapshot.columns.findIndex(column=>column.id===columnId);
+ if(columnIndex<0)return null;
+ const cards=snapshot.cards.filter(item=>item.columnId===columnId);
+ const index=card?cards.findIndex(item=>item.id===card.id):focus.kind==='column'?focus.index:0;
+ if(event.key==='Enter'&&!event.altKey)return card?{kind:'open',id:card.id}:{kind:'none'};
+ if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+  const targetColumn=snapshot.columns[columnIndex+(event.key==='ArrowLeft'?-1:1)];
+  if(!targetColumn)return {kind:'none'};
+  const targetCards=snapshot.cards.filter(item=>item.columnId===targetColumn.id);
+  if(event.altKey)return card?{kind:'move',id:card.id,columnId:targetColumn.id,index:targetCards.length}:{kind:'none'};
+  const target=targetCards[Math.min(index,targetCards.length-1)];
+  return {kind:'focus',target:target?{kind:'card',id:target.id}:{kind:'column',id:targetColumn.id,index}};
+ }
+ if((event.key==='ArrowUp'||event.key==='ArrowDown')&&!event.altKey){
+  const target=cards[card?index+(event.key==='ArrowUp'?-1:1):Math.min(index,cards.length-1)];
+  return target?{kind:'focus',target:{kind:'card',id:target.id}}:{kind:'none'};
+ }
+ return null;
+}
+
 export function Board({snapshot,open,create,accept,reload,focusRequest,showPreviews=false,readOnly=false}:{snapshot:Snapshot;open:(card:Card)=>void;create:(columnId:string)=>void;accept:(value:Snapshot)=>void;reload:()=>void;focusRequest:FocusRequest|null;showPreviews?:boolean;readOnly?:boolean}){
  const {t,column:columnLabel}=useLanguage();
  const [selected,setSelected]=useState<BoardFocus|null>(null);const selectedRef=useRef<BoardFocus|null>(null);
@@ -52,7 +92,7 @@ export function Board({snapshot,open,create,accept,reload,focusRequest,showPrevi
   const target=event.target as HTMLElement;const cardId=target.closest<HTMLElement>('[data-card-id]')?.dataset.cardId;if(cardId)remember({kind:'card',id:cardId});else if(target.dataset.navColumn)remember({kind:'column',id:target.dataset.navColumn,index:selectedRef.current?.kind==='column'?selectedRef.current.index:0});
  }}>
   {layout.columns.map(column=><section ref={node=>{if(node)columns.current.set(column.id,node);else columns.current.delete(column.id);}} tabIndex={0} data-nav-column={column.id} data-column-id={column.id} className="column" role="region" aria-label={columnLabel(column)} key={column.id} onDragOver={event=>{if(dragging.current&&!busy.current){event.preventDefault();event.dataTransfer.dropEffect='move';}}} onDrop={event=>drop(event,column.id)}>
-   <header className="column-heading"><h2>{columnLabel(column)}{column.isDone&&<small className="done-column-label">{t('archive.doneColumn')}</small>}</h2><span className="count">{layout.cards.filter(card=>card.columnId===column.id).length}</span>{!readOnly&&<button className="icon" aria-label={t('card.newInColumn',{column:columnLabel(column)})} onClick={()=>create(column.id)}>＋</button>}</header>
+   <header className="column-heading"><h2>{columnLabel(column)}</h2><span className="count">{layout.cards.filter(card=>card.columnId===column.id).length}</span>{!readOnly&&<button className="icon" aria-label={t('card.newInColumn',{column:columnLabel(column)})} onClick={()=>create(column.id)}>＋</button>}</header>
    <div className="cards">{layout.cards.filter(card=>card.columnId===column.id).map(card=><article className={'card'+(selected?.kind==='card'&&selected.id===card.id?' selected':'')} key={card.id} data-card-id={card.id} draggable={!readOnly&&!pending} onDragStart={event=>{
     if(readOnly||busy.current||(event.target as HTMLElement).closest('a,input,textarea,select')){event.preventDefault();return;}dragSource.current=event.currentTarget;dragging.current=card.id;dragged.current=true;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',card.id);focus({kind:'card',id:card.id});
    }} onDragEnd={()=>{dragSource.current=null;dragging.current=null;setTimeout(()=>{dragged.current=false;},0);}} onDragOver={event=>{if(dragging.current&&!busy.current){event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='move';}}} onDrop={event=>drop(event,card.columnId,card.id)}>

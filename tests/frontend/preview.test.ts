@@ -1,8 +1,12 @@
-import { expect,it,vi } from 'vitest';
-import { PreviewStore,resourceKey,type PreviewView,type Transport } from '../../src/web/state/preview';
+import { afterEach,expect,it,vi } from 'vitest';
+import dummy from '../../config/dummy.json';
+import { validateConfig } from '../../src/contracts/config';
+import { PreviewSession,PreviewStore,resourceKey,type PreviewView,type SessionClient,type Transport } from '../../src/web/state/preview';
 import type { PreviewRequest,PreviewReply,JiraPreview,PreviewErrorCode } from '../../src/contracts/preview-messages';
 import type { Resource } from '../../src/contracts/resource-links';
-import { TransportError } from '../../src/web/transport-error';
+import { TransportError,type DisconnectReason } from '../../src/web/extension-client';
+const config=validateConfig(dummy),url=config.jiraBaseUrl+'/browse/DEMO-1';
+afterEach(()=>vi.useRealTimers());
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const resource=(id:number):Resource=>({kind:'jira',id:'DEMO-'+id,url:'http://jira.localhost:4180/jira/browse/DEMO-'+id});
 function setup(cooldowns=new Map<string,number>()){
@@ -60,4 +64,31 @@ it('temporary suspension preserves successful content and resumes only interrupt
 it('transport recovery does not turn completed permission errors into automatic source polling',async()=>{
  const s=setup();s.store.setResources([resource(1),resource(2),resource(3)]);s.store.connect();s.fail(0,'login_required');s.fail(1,'unavailable');s.fail(2,'protocol');await tick();
  s.store.suspend();s.store.connect(true);await tick();expect(s.calls).toHaveLength(3);expect(s.views.get(resource(1).url)?.state).toEqual({status:'error',error:{code:'login_required'}});s.store.dispose();
+});
+function harness(){
+ vi.useFakeTimers();let views:ReadonlyMap<string,PreviewView>=new Map();const states:string[]=[],clients:{client:SessionClient;disconnect:(reason:DisconnectReason)=>void}[]=[];
+ let fail=false,mismatch=false;
+ const session=new PreviewSession(config,value=>{views=value;},value=>states.push(value),new Map(),disconnect=>{
+  const client:SessionClient={request:vi.fn(async(request:PreviewRequest):Promise<PreviewReply>=>{
+   if(fail)throw new Error('Unavailable');
+   if(request.op==='hello')return mismatch?{version:1,id:request.id,ok:false,error:{code:'configuration_mismatch'}}:{version:1,id:request.id,ok:true,data:{connected:true}};
+   return {version:1,id:request.id,ok:true,data:{kind:'jira',key:'DEMO-1',url,summary:'Synthetic',assignee:null,status:'Open',comment:null}};
+  }),cancel:vi.fn(),dispose:vi.fn()};clients.push({client,disconnect});return client;
+ });session.store.setResources([{kind:'jira',id:'DEMO-1',url}]);
+ return {session,clients,states,get views(){return views;},fail:()=>{fail=true;},mismatch:()=>{mismatch=true;}};
+}
+it('recovers transient loss without rereading ready resources, and explicit invalidation clears immediately',async()=>{
+ const h=harness();h.session.start();await vi.advanceTimersByTimeAsync(0);expect(h.views.get(url)?.state.status).toBe('ready');
+ h.clients[0]!.disconnect('transport');expect(h.views.get(url)?.state.status).toBe('ready');await vi.advanceTimersByTimeAsync(0);
+ expect(h.states.at(-1)).toBe('connected');expect(h.clients).toHaveLength(2);expect(h.clients[1]!.client.request).toHaveBeenCalledTimes(1);
+ h.clients[1]!.disconnect('invalidated');expect(h.views.get(url)?.state.status).toBe('error');await vi.advanceTimersByTimeAsync(10000);expect(h.clients).toHaveLength(2);h.session.close();
+});
+it('bounds retries, clears content after failure, and cancels scheduled recovery on close',async()=>{
+ const h=harness();h.session.start();await vi.advanceTimersByTimeAsync(0);h.fail();h.clients[0]!.disconnect('transport');await vi.advanceTimersByTimeAsync(10000);
+ expect(h.clients).toHaveLength(4);expect(h.states.at(-1)).toBe('unavailable');expect(h.views.get(url)?.state.status).toBe('error');await vi.advanceTimersByTimeAsync(10000);expect(h.clients).toHaveLength(4);h.session.close();
+ const other=harness();other.session.start();await vi.advanceTimersByTimeAsync(0);other.fail();other.clients[0]!.disconnect('transport');await vi.advanceTimersByTimeAsync(0);other.session.close();await vi.advanceTimersByTimeAsync(10000);expect(other.clients).toHaveLength(2);expect(other.views.size).toBe(0);
+});
+it('a mismatched configuration never resumes cached content',async()=>{
+ const h=harness();h.session.start();await vi.advanceTimersByTimeAsync(0);h.mismatch();h.clients[0]!.disconnect('transport');await vi.advanceTimersByTimeAsync(0);
+ expect(h.states.at(-1)).toBe('configuration_mismatch');expect(h.views.get(url)?.state.status).toBe('error');expect(h.clients).toHaveLength(2);h.session.close();
 });

@@ -1,6 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import type {Draft,Fields} from '../state/drafts';
-import {DRAFT_PREFIX,listDrafts,saveDraft,type SavedDraft} from '../state/local-drafts';
+import {DRAFT_PREFIX,listDrafts,saveDraft,type Draft,type Fields,type SavedDraft} from '../state/drafts';
 import {useLanguage} from '../i18n';
 import {Modal} from './Modal';
 

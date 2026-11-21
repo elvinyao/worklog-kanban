@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {DRAFT_PREFIX,DRAFT_TTL,listDrafts,saveDraft} from '../../src/web/state/local-drafts';
+import {DRAFT_PREFIX,DRAFT_TTL,listDrafts,saveDraft} from '../../src/web/state/drafts';
 function memory():Storage{
  const data=new Map<string,string>();
  return {get length(){return data.size;},key:index=>[...data.keys()][index]??null,getItem:key=>data.get(key)??null,setItem:(key,value)=>{data.set(key,value);},removeItem:key=>{data.delete(key);},clear:()=>data.clear()};

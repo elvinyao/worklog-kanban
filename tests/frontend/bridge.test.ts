@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import config from '../../config/dummy.json';
 import { validateConfig } from '../../src/contracts/config';
-import { allowedPage, allowedSender } from '../../src/extension/guards';
+import { allowedPage, allowedSender } from '../../src/extension/settings';
 const sites = validateConfig(config);
 it('only trusts its top-level configured page', () => {
  expect(allowedPage(sites.boardOrigin,true,true,sites)).toBe(true);

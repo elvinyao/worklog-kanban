@@ -37,7 +37,6 @@ export const messages = {
   "archive.list": ["归档列表", "Archive list", "アーカイブ一覧"],
   "archive.search": ["搜索归档", "Search archives", "アーカイブを検索"],
   "archive.searchHint": ["名称或说明", "Name or description", "名前または説明"],
-  "archive.listSummary": ["{count} 份归档 · 最新在前", "{count} archives · newest first", "{count} 件のアーカイブ · 新しい順"],
   "archive.counts": ["{cards} 个任务 · {jiras} 个 Jira 关联", "{cards} tasks · {jiras} Jira links", "タスク {cards} 件 · Jira 関連 {jiras} 件"],
   "archive.empty": ["还没有归档。可以从 Current 归档已完成任务。", "No archives yet. Archive completed tasks from Current.", "アーカイブはまだありません。Current から完了したタスクをアーカイブできます。"],
   "archive.noResults": ["没有匹配的归档", "No matching archives", "一致するアーカイブはありません"],
@@ -58,8 +57,6 @@ export const messages = {
   "archive.review": ["重新核对任务", "Review tasks again", "タスクを再確認"],
   "archive.uncertain": ["保存结果尚未确认。请重试同一次操作，避免重复提交。", "The save result is not confirmed. Retry this operation to avoid duplicates.", "保存結果を確認できません。同じ操作を再試行して重複を防いでください。"],
   "archive.noDoneColumn": ["请先在列管理中设置完成列。", "Set a completed column in column settings first.", "列の設定で完了列を指定してください。"],
-  "archive.noCompleted": ["目前没有可归档的已完成任务。", "There are no completed tasks to archive.", "アーカイブできる完了タスクはありません。"],
-  "archive.doneColumn": ["完成列", "Completed column", "完了列"],
   "archive.setDone": ["将{column}设为完成列", "Mark {column} as completed column", "{column} を完了列に設定"],
   "archive.archivedDraft": ["此任务已归档，本地草稿已保留。", "This task was archived. Your local draft is preserved.", "このタスクはアーカイブされました。編集中の内容は保持されています。"],
   "archive.copyDraft": ["复制草稿", "Copy draft", "編集中の内容をコピー"],
@@ -137,16 +134,6 @@ export const messages = {
     "Shared work board",
     "共有作業ボード"
   ],
-  "board.workCount": [
-    "{count} 项工作",
-    "{count} work items",
-    "{count} 件の作業"
-  ],
-  "board.oneWorkItem": [
-    "1 项工作",
-    "1 work item",
-    "1 件の作業"
-  ],
   "columns.manage": [
     "管理列",
     "Manage columns",
@@ -181,11 +168,6 @@ export const messages = {
     "{count} 条消息",
     "{count} messages",
     "メッセージ {count} 件"
-  ],
-  "card.oneMessage": [
-    "1 条消息",
-    "1 message",
-    "メッセージ 1 件"
   ],
   "board.emptyColumn": [
     "从一张工作卡片开始",
@@ -272,16 +254,6 @@ export const messages = {
     "Record progress, decisions and next steps in plain text.",
     "進捗、結論、次の作業をプレーンテキストで記録します。"
   ],
-  "card.jiraLink": [
-    "Jira 关联",
-    "Jira link",
-    "Jira の関連付け"
-  ],
-  "card.openJira": [
-    "打开 Jira 原文 ↗",
-    "Open in Jira ↗",
-    "Jira で開く ↗"
-  ],
   "card.jiraKeyOrUrl": [
     "Jira 编号或链接",
     "Jira key or URL",
@@ -291,11 +263,6 @@ export const messages = {
     "例如 DEMO-1；留空即可解绑",
     "For example DEMO-1; leave blank to unlink",
     "例：DEMO-1。空欄にすると関連付けを解除"
-  ],
-  "card.mattermostMessages": [
-    "Mattermost 消息",
-    "Mattermost messages",
-    "Mattermost メッセージ"
   ],
   "card.messageUrl": [
     "消息链接 {index}",
@@ -371,11 +338,6 @@ export const messages = {
     "（笔记为空）",
     "(No notes)",
     "（メモなし）"
-  ],
-  "card.notLinked": [
-    "未关联",
-    "Not linked",
-    "関連付けなし"
   ],
   "card.unsavedChanges": [
     "有未保存的修改。",
@@ -707,11 +669,6 @@ export const messages = {
     "Jira issue",
     "Jira 課題"
   ],
-  "probe.jiraExamples": [
-    "DEMO-1 公开 · DEMO-2 Alice 专属 · DEMO-3 空态",
-    "DEMO-1 public · DEMO-2 Alice only · DEMO-3 empty",
-    "DEMO-1 公開 · DEMO-2 Alice のみ · DEMO-3 空の状態"
-  ],
   "probe.readJira": [
     "读取 Jira",
     "Read Jira",
@@ -721,11 +678,6 @@ export const messages = {
     "消息标识",
     "Message ID",
     "メッセージ ID"
-  ],
-  "probe.messageExamples": [
-    "26 个 a：公开消息 · 26 个 b：Alice 专属",
-    "26 a’s: public message · 26 b’s: Alice only",
-    "a を26文字：公開 · b を26文字：Alice のみ"
   ],
   "probe.readMattermost": [
     "读取 Mattermost",
@@ -802,11 +754,6 @@ export const messages = {
     "Signed out",
     "未ログイン"
   ],
-  "dummy.description": [
-    "仅用于本地测试，不需要公司账号、密码或 Token。",
-    "For local testing only. No company account, password or token is needed.",
-    "ローカルテスト専用です。会社のアカウント、パスワード、トークンは不要です。"
-  ],
   "dummy.signInAlice": [
     "以 Alice 登录",
     "Sign in as Alice",
@@ -846,16 +793,6 @@ export const messages = {
     "模拟环境 · {kind}",
     "Demo environment · {kind}",
     "デモ環境 · {kind}"
-  ],
-  "dummy.jiraExamples": [
-    "Jira：DEMO-1（公开）、DEMO-2（Alice）、DEMO-3（空态）",
-    "Jira: DEMO-1 (public), DEMO-2 (Alice), DEMO-3 (empty)",
-    "Jira：DEMO-1（公開）、DEMO-2（Alice）、DEMO-3（空の状態）"
-  ],
-  "dummy.mattermostExamples": [
-    "Mattermost：{public}（公开）、{private}（Alice）",
-    "Mattermost: {public} (public), {private} (Alice)",
-    "Mattermost：{public}（公開）、{private}（Alice）"
   ],
   "dummy.fault.none": [
     "正常响应",

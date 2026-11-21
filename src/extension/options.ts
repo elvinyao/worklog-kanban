@@ -1,5 +1,4 @@
-import {validateConfig} from '../contracts/config';
-import {parseSites,siteAddresses,sitePermissions,type ExtensionSettingsState,type SiteAddresses} from '../contracts/extension-settings';
+import {parseSites,siteAddresses,sitePermissions,validateConfig,type ExtensionSettingsState,type SiteAddresses} from '../contracts/config';
 import {browserLanguages,detectLocale,localeTags,messages,translate,type MessageKey} from '../web/i18n/core';
 
 const form=document.querySelector<HTMLFormElement>('form')!;

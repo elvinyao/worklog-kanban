@@ -1,10 +1,10 @@
-import {expect,it,vi} from 'vitest';
+import {afterEach,expect,it,vi} from 'vitest';
 import dummy from '../../config/dummy.json';
-import {validateConfig} from '../../src/contracts/config';
-import {ExtensionSettings,type SettingsPlatform} from '../../src/extension/settings';
-import {siteAddresses} from '../../src/contracts/extension-settings';
+import {siteAddresses,validateConfig} from '../../src/contracts/config';
+import {ExtensionSettings,settingsPlatform,type SettingsPlatform} from '../../src/extension/settings';
 
 const defaults=validateConfig(dummy);
+afterEach(()=>vi.unstubAllGlobals());
 const other={boardOrigin:'https://board.example',jiraBaseUrl:'https://jira.example/context/jira',mattermostBaseUrl:'https://chat.example/chat'};
 function harness(stored:unknown=undefined){
  let value=stored,granted=true;
@@ -73,4 +73,11 @@ it('cleanup reserves queued sites when saving A to B and back to A',async()=>{
  const first=h.settings.save(b),second=h.settings.save(other);await first;await second;
  expect(h.platform.cleanup).toHaveBeenNthCalledWith(1,{mode:'production',...other},{mode:'production',...b},expect.arrayContaining([{mode:'production',...other}]));
  expect(h.settings.active).toEqual({mode:'production',...other});
+});
+it('removes only retired grants, preserving defaults, queued sites and unrelated newly granted hosts',async()=>{
+ const grants=new Set(['http://board.localhost/*','https://retired.example/*','https://queued.example/*','https://new.example/*']);
+ vi.stubGlobal('chrome',{permissions:{getAll:async()=>({origins:[...grants]}),remove:vi.fn(async({origins}:{origins:string[]})=>{origins.forEach(origin=>grants.delete(origin));return true;})}});
+ const platform=settingsPlatform(defaults),retired={...defaults,boardOrigin:'https://retired.example',jiraBaseUrl:'https://queued.example'};
+ await platform.cleanup(retired,defaults,[{...defaults,jiraBaseUrl:'https://queued.example'}]);
+ expect([...grants]).toEqual(['http://board.localhost/*','https://queued.example/*','https://new.example/*']);
 });

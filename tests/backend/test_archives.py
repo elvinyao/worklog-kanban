@@ -213,8 +213,7 @@ def test_v2_migration_failure_rolls_back_added_schema(tmp_path,monkeypatch):
 def test_two_restore_connections_create_at_most_one_active_copy(client):
     from app.archives import Archives
     from app.schemas import RestoreArchive
-    from app.store import Store
-    from app.errors import StoreError
+    from app.store import Store, StoreError
     before=prepare(client);result,_=archive(client,before);barrier=Barrier(2)
     def run(_):
         store=Store(client.app.state.store.path,CONFIG);barrier.wait()

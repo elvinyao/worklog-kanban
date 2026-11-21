@@ -1,6 +1,6 @@
 import {exact,record,validateConfig,type SiteConfig} from '../contracts/config';
 import {parseReply,parseRequest} from '../contracts/preview-messages';
-import {allowedPage} from './guards';
+import {allowedPage} from './settings';
 
 // Registration changes affect future navigations. Existing documents resolve again on reconnect.
 if(window.top===window){

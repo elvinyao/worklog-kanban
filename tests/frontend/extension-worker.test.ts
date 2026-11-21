@@ -1,10 +1,9 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import dummy from '../../config/dummy.json';
-import {validateConfig} from '../../src/contracts/config';
-import {siteAddresses} from '../../src/contracts/extension-settings';
+import {siteAddresses,validateConfig} from '../../src/contracts/config';
 
 const defaults=validateConfig(dummy);
-afterEach(()=>{vi.unstubAllGlobals();vi.resetModules();vi.doUnmock('../../src/extension/settings-platform');vi.doUnmock('../../src/extension/read');});
+afterEach(()=>{vi.unstubAllGlobals();vi.resetModules();vi.doUnmock('../../src/extension/settings');vi.doUnmock('../../src/extension/read');});
 async function worker(){
  let connect:(port:chrome.runtime.Port)=>void=()=>{},message:(data:unknown,sender:chrome.runtime.MessageSender,reply:(value:unknown)=>void)=>unknown=()=>{};
  let stored:unknown,permissions=true,removed:(value:{origins:string[]})=>void=()=>{};
@@ -12,7 +11,7 @@ async function worker(){
  const read=vi.fn(async(_request:unknown,config:typeof defaults,_signal:AbortSignal)=>({kind:'jira',key:'DEMO-1',url:config.jiraBaseUrl+'/browse/DEMO-1',summary:'Synthetic',assignee:null,status:'Open',comment:null}));
  vi.stubGlobal('__SITE_CONFIG__',defaults);
  vi.stubGlobal('chrome',{runtime:{id:'extension',getURL:(name:string)=>'chrome-extension://extension/'+name,onConnect:{addListener:(fn:typeof connect)=>{connect=fn;}},onMessage:{addListener:(fn:typeof message)=>{message=fn;}}},permissions:{onRemoved:{addListener:(fn:typeof removed)=>{removed=fn;}}},action:{onClicked:{addListener:vi.fn()}}});
- vi.doMock('../../src/extension/settings-platform',()=>({settingsPlatform:()=>platform}));
+ vi.doMock('../../src/extension/settings',async importOriginal=>({...await importOriginal<object>(),settingsPlatform:()=>platform}));
  vi.doMock('../../src/extension/read',async importOriginal=>({...await importOriginal<object>(),readPreview:read}));
  await import('../../src/extension/worker');await vi.waitFor(()=>expect(platform.register).toHaveBeenCalled());
  const options={id:'extension',url:'chrome-extension://extension/options.html'};

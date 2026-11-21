@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import type {BrowserContext,Page} from '@playwright/test';
 import {test,expect,board,jira,mm,login,inspect} from './fixtures';
 import {seedCard} from './shared-helpers';
-import {SETTINGS_KEY} from '../../src/contracts/extension-settings';
+import {SETTINGS_KEY} from '../../src/contracts/config';
 
 async function openSettings(context:BrowserContext){
  const worker=context.serviceWorkers()[0]??await context.waitForEvent('serviceworker');

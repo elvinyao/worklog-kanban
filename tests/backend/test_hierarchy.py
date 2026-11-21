@@ -53,12 +53,11 @@ def test_legacy_migration_is_lossless_backed_up_and_idempotent(tmp_path):
     store.initialize();assert store.snapshot()==board;assert list(tmp_path.glob('board.sqlite3.pre-v3-*.sqlite3'))==backups
 
 def test_migration_failure_rolls_back_schema_data_and_version(tmp_path,monkeypatch):
-    from app import associations
     path=tmp_path/'board.sqlite3';legacy_database(path)
-    original=associations.migrate_legacy
+    original=Store._migrate_legacy
     def fail(connection):
         original(connection);raise RuntimeError('Synthetic migration failure')
-    monkeypatch.setattr(associations,'migrate_legacy',fail)
+    monkeypatch.setattr(Store,'_migrate_legacy',staticmethod(fail))
     with pytest.raises(RuntimeError,match='Synthetic migration failure'):Store(path,CONFIG).initialize()
     with sqlite3.connect(path) as connection:
         assert connection.execute('PRAGMA user_version').fetchone()[0]==1

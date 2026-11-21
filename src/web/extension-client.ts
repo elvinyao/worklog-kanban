@@ -1,8 +1,9 @@
-import { record, type SiteConfig } from '../contracts/config';
+import { record, siteAddresses, type SiteConfig } from '../contracts/config';
 import { parseReply, parseRequest, type PreviewReply, type PreviewRequest } from '../contracts/preview-messages';
-import { TransportError } from './transport-error';
-import {siteAddresses} from '../contracts/extension-settings';
 export type DisconnectReason='transport'|'invalidated';
+export class TransportError extends Error {
+ constructor(public readonly code:'network'|'disconnected'|'cancelled'){super(code);}
+}
 
 export class ExtensionClient {
   private pending = new Map<string,{resolve:(v:PreviewReply)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}>();

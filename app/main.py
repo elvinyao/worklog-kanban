@@ -12,9 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from app.api import router
 from app.config import SiteConfig
 from app.events import EventHub, WriteCoordinator
-from app.security import RequestBoundary
+from app.security import RequestBoundary, install_errors
 from app.store import Store
-from app.validation import install_errors
 
 
 def create_app(config:SiteConfig|None=None, database:Path|None=None, trusted_proxies=(), static_dir:Path|None=None):

@@ -6,12 +6,62 @@ import json
 import sqlite3
 import uuid
 
-from app.config import SiteConfig
-from app import associations
-from app.errors import StoreError
-from app.resource_links import parse_resource
+from app.config import SiteConfig, parse_resource
 from app.schemas import BoardSnapshot, ChangeColumn, CreateCard, DeleteColumn, EditCard, MoveCard, ReorderColumns
 from app.events import WriteResult
+
+
+class StoreError(Exception):
+    def __init__(self, code, archive_id=None):
+        self.code = code
+        self.archive_id = archive_id
+        super().__init__(code)
+
+
+def _links_snapshot(connection):
+    messages, unassigned, tickets = {}, {}, {}
+    for row in connection.execute('SELECT * FROM mattermost_links ORDER BY position'):
+        link = {'id':row['id'],'postId':row['post_id'],'team':row['team'],'url':row['url'],'description':row['description'],'position':row['position']}
+        target, key = (messages,row['jira_link_id']) if row['jira_link_id'] else (unassigned,row['card_id'])
+        target.setdefault(key,[]).append(link)
+    for row in connection.execute('SELECT * FROM jira_links ORDER BY position'):
+        tickets.setdefault(row['card_id'],[]).append({'id':row['id'],'key':row['jira_key'],'url':row['url'],'position':row['position'],'mattermostLinks':messages.get(row['id'],[])})
+    return tickets, unassigned
+
+
+def _replace_links(connection, card_id, jiras, unassigned, parse):
+    # Validate all inputs before changing either collection; the caller owns the transaction.
+    normalized = None
+    if jiras is not None:
+        normalized = [(parse('jira',jira.url),[(link,parse('mattermost',link.url)) for link in jira.mattermostLinks]) for jira in jiras]
+        if len({jira['id'] for jira,_ in normalized}) != len(normalized):
+            raise StoreError('invalid_link')
+    retained = None
+    if unassigned is not None:
+        existing = {row['id']:row for row in connection.execute('SELECT * FROM mattermost_links WHERE card_id=? AND jira_link_id IS NULL',(card_id,))}
+        if len({link.id for link in unassigned}) != len(unassigned):
+            raise StoreError('invalid_link')
+        retained = []
+        for link in unassigned:
+            old = existing.get(link.id)
+            if old is None or link.url != old['url']:
+                raise StoreError('invalid_link')
+            retained.append((link,old))
+    total = (sum(len(links) for _,links in normalized) if normalized is not None else connection.execute('SELECT COUNT(*) FROM mattermost_links WHERE card_id=? AND jira_link_id IS NOT NULL',(card_id,)).fetchone()[0])
+    total += len(retained) if retained is not None else connection.execute('SELECT COUNT(*) FROM mattermost_links WHERE card_id=? AND jira_link_id IS NULL',(card_id,)).fetchone()[0]
+    if total > 100:
+        raise StoreError('invalid_link')
+    if normalized is not None:
+        connection.execute('DELETE FROM jira_links WHERE card_id=?',(card_id,))
+        for position,(jira,links) in enumerate(normalized):
+            jira_id = uuid.uuid4().hex
+            connection.execute('INSERT INTO jira_links VALUES (?,?,?,?,?)',(jira_id,card_id,jira['id'],jira['url'],position))
+            for index,(link,resource) in enumerate(links):
+                connection.execute('INSERT INTO mattermost_links VALUES (?,?,?,?,?,?,?,?)',(uuid.uuid4().hex,card_id,jira_id,resource['id'],resource['team'],resource['url'],link.description,index))
+    if retained is not None:
+        connection.execute('DELETE FROM mattermost_links WHERE card_id=? AND jira_link_id IS NULL',(card_id,))
+        for position,(link,old) in enumerate(retained):
+            connection.execute('INSERT INTO mattermost_links VALUES (?,?,?,?,?,?,?,?)',(link.id,card_id,None,old['post_id'],old['team'],old['url'],link.description,position))
 
 
 class Store:
@@ -52,7 +102,7 @@ class Store:
                 prefix += 'ALTER TABLE columns ADD COLUMN is_done INTEGER NOT NULL DEFAULT 0 CHECK(is_done IN (0,1));\n'
             connection.executescript(prefix+Path(__file__).with_name('schema.sql').read_text())
             if legacy:
-                associations.migrate_legacy(connection)
+                self._migrate_legacy(connection)
             if existing and version < 3:
                 self._migrate_completed_columns(connection)
             if connection.execute('SELECT 1 FROM board_meta WHERE id=1').fetchone() is None:
@@ -63,6 +113,16 @@ class Store:
                 raise StoreError('invalid_database')
             connection.execute('PRAGMA user_version=3')
             connection.commit()
+
+    @staticmethod
+    def _migrate_legacy(connection):
+        for row in connection.execute('SELECT id,jira_key,jira_url FROM cards WHERE jira_key IS NOT NULL').fetchall():
+            connection.execute('INSERT INTO jira_links VALUES (?,?,?,?,0)',(uuid.uuid4().hex,row['id'],row['jira_key'],row['jira_url']))
+        connection.execute('''INSERT INTO mattermost_links (id,card_id,jira_link_id,post_id,team,url,description,position)
+            SELECT m.id,m.card_id,j.id,m.post_id,m.team,m.url,m.description,m.position
+            FROM legacy_mattermost_links m LEFT JOIN jira_links j ON j.card_id=m.card_id''')
+        connection.execute('UPDATE cards SET jira_key=NULL,jira_url=NULL')
+        connection.execute('DROP TABLE legacy_mattermost_links')
 
     @staticmethod
     def _migrate_completed_columns(connection):
@@ -84,7 +144,7 @@ class Store:
         for column in columns:
             column['isDone'] = bool(column.pop('is_done'))
             column['defaultNameKey'] = None if column['id'] in custom else defaults.get(column['name'])
-        tickets, unassigned = associations.snapshot(connection)
+        tickets, unassigned = _links_snapshot(connection)
         cards = []
         for row in connection.execute('SELECT cards.* FROM cards JOIN columns ON cards.column_id=columns.id ORDER BY columns.position,cards.position'):
             cards.append({'id':row['id'],'columnId':row['column_id'],'title':row['title'],'notes':row['notes'],'position':row['position'],'version':row['version'],'jiraLinks':tickets.get(row['id'],[]),'unassignedMattermostLinks':unassigned.get(row['id'],[])})
@@ -161,7 +221,7 @@ class Store:
             self._column(connection,data.columnId)
             position = connection.execute('SELECT COUNT(*) FROM cards WHERE column_id=?', (data.columnId,)).fetchone()[0]
             connection.execute('INSERT INTO cards (id,title,notes,column_id,position,version) VALUES (?,?,?,?,?,?)', (card_id,data.title,data.notes,data.columnId,position,1))
-            associations.replace(connection,card_id,data.jiraLinks,None,self._resource)
+            _replace_links(connection,card_id,data.jiraLinks,None,self._resource)
         return self._write('card.create',card_id,source_ip,operation,create_request=create_request)
 
     def edit_card(self, card_id: str, data: EditCard, source_ip: str):
@@ -174,7 +234,7 @@ class Store:
             notes = data.notes if 'notes' in fields else card['notes']
             connection.execute('UPDATE cards SET title=?,notes=?,version=version+1 WHERE id=?', (title,notes,card_id))
             if fields & {'jiraLinks','unassignedMattermostLinks'}:
-                associations.replace(connection,card_id,data.jiraLinks,data.unassignedMattermostLinks,self._resource)
+                _replace_links(connection,card_id,data.jiraLinks,data.unassignedMattermostLinks,self._resource)
         return self._write('card.edit',card_id,source_ip,operation)
 
     @staticmethod

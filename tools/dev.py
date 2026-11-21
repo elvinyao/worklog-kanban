@@ -1,11 +1,37 @@
 """Container-only service supervision; never imports dummy into shared app."""
 import argparse
 import os
+from pathlib import Path
 import signal
 import subprocess
 import sys
 import time
 import urllib.request
+
+
+def probe_app():
+    from fastapi import FastAPI
+    from fastapi.responses import JSONResponse, RedirectResponse
+    from fastapi.staticfiles import StaticFiles
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    @app.middleware('http')
+    async def boundary(request, call_next):
+        if request.headers.get('host') not in ('board.localhost:4173', '127.0.0.1:4173'):
+            return JSONResponse({'code':'forbidden'},status_code=403)
+        response = await call_next(request)
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Content-Security-Policy'] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
+    @app.get('/health')
+    async def health(): return {'ready':True}
+    directory = Path('dist/lifecycle/probe' if os.environ.get('WORKLOG_BUILD_MODE') == 'lifecycle-test' else 'dist/probe')
+    if not (directory/'index.html').is_file():
+        raise RuntimeError('Build probe before starting')
+    @app.get('/')
+    async def root(): return RedirectResponse('/probe/')
+    app.mount('/probe', StaticFiles(directory=directory,html=True),name='probe')
+    return app
 
 
 def main():
@@ -22,7 +48,7 @@ def main():
         stopping = True
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    services = [('tools.probe:create_app' if args.probe else 'tools.board:create_app',4173),('dummy.jira:create_app',4180),('dummy.mattermost:create_app',4181)]
+    services = [('tools.dev:probe_app' if args.probe else 'tools.board:create_app',4173),('dummy.jira:create_app',4180),('dummy.mattermost:create_app',4181)]
     try:
         for module,port in services:
             output = app_log if port == 4173 else None

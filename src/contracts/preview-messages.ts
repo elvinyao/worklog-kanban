@@ -1,6 +1,5 @@
-import { exact, record, type SiteConfig } from './config';
+import { exact, parseSites, record, type SiteAddresses, type SiteConfig } from './config';
 import { JIRA_KEY, POST_ID, TEAM, parseResource } from './resource-links';
-import {parseSites,type SiteAddresses} from './extension-settings';
 
 type Envelope = {version:1;id:string};
 export type PreviewRequest = Envelope & (

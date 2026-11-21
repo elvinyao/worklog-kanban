@@ -1,10 +1,7 @@
-import {exact,record,validateConfig,type SiteConfig} from '../contracts/config';
+import {exact,record,sameSites,sitePermissions,validateConfig,type SiteConfig} from '../contracts/config';
 import {parseReply,parseRequest,type PreviewReply} from '../contracts/preview-messages';
-import {sameSites,sitePermissions} from '../contracts/extension-settings';
-import {allowedSender} from './guards';
 import {ReadError,readPreview} from './read';
-import {ExtensionSettings,SettingsError} from './settings';
-import {settingsPlatform} from './settings-platform';
+import {allowedSender,ExtensionSettings,SettingsError,settingsPlatform} from './settings';
 
 const defaults=validateConfig(__SITE_CONFIG__);
 const sessions=new Set<()=>void>();

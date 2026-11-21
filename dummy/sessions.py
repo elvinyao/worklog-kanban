@@ -1,5 +1,8 @@
+"""All content in this module is synthetic; never import it into production."""
 import asyncio
+import base64
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 import html
 import os
 from pathlib import Path
@@ -10,6 +13,52 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
+
+PUBLIC_POST = 'a' * 26
+PRIVATE_POST = 'b' * 26
+LONG_POST = 'l' * 26
+UNSAFE_POST = 'x' * 26
+AUTHOR = 'u' * 26
+PUBLIC_CHANNEL = 'c' * 26
+PRIVATE_CHANNEL = 'p' * 26
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=')
+
+ISSUES = {
+    'DEMO-1': {'summary': '验证个人预览与共享工作记录', 'assignee': {'name':'demo-author','displayName':'模拟担当者'}, 'status': {'name':'In Progress'}},
+    'DEMO-2': {'summary': 'ALICE_ONLY_MARKER：模拟受限票据', 'assignee': {'name':'alice','displayName':'Alice'}, 'status': {'name':'Open'}},
+    'DEMO-3': {'summary': '没有评论和担当者的模拟票据', 'assignee': None, 'status': {'name':'Open'}},
+}
+
+
+def visible_comments(key: str, identity: str):
+    if key == 'DEMO-3':
+        return []
+    start = datetime(2026, 9, 18, tzinfo=timezone.utc)
+    result = []
+    for index in range(1, 55):
+        if index == 54 and identity != 'alice':
+            continue
+        created = (start + timedelta(minutes=index)).isoformat()
+        result.append({
+            'id': str(index), 'author': {'name':'demo-author','displayName':'模拟作者'},
+            'body': 'ALICE_ONLY_MARKER：最新的受限模拟评论' if index == 54 else f'第 {index} 条模拟评论',
+            'created': created,
+            'updated': (start + timedelta(days=2)).isoformat() if index == 1 else created,
+        })
+    return result
+
+
+POSTS = {
+    PUBLIC_POST: {'message': '**模拟消息**：请在看板更新共享笔记。\n\n- 核对评论分页\n- 保留草稿', 'channel_id': PUBLIC_CHANNEL},
+    PRIVATE_POST: {'message': 'ALICE_ONLY_MARKER：模拟受限频道消息', 'channel_id': PRIVATE_CHANNEL},
+    LONG_POST: {'message': '这是一条需要截断的模拟长消息。' * 100, 'channel_id': PUBLIC_CHANNEL},
+    UNSAFE_POST: {'message': '<script>window.__xss=1</script>\n![remote](http://untrusted.localhost:4190/pixel)\n[bad](javascript:alert(1))\n**保留安全格式**', 'channel_id': PUBLIC_CHANNEL},
+}
+
+
+def post_data(post_id: str):
+    return {'id': post_id, 'user_id': AUTHOR, 'create_at': 1789689600000,
+            'update_at': 1789689600000, 'root_id': '', **POSTS[post_id]}
 
 
 class IdentityInput(BaseModel):
@@ -120,9 +169,8 @@ def service(kind: str, prefix: str, default_origin: str):
         faults = ''.join(f'<option value="{value}" data-i18n="{label_key}">{label}</option>' for value, (label_key, label) in zip(FaultInput.model_fields['fault'].annotation.__args__, fault_labels, strict=True))
         return document_shell(kind, prefix, f'''
 <h1 data-i18n="dummy.title">外部服务模拟控制台</h1><p><span data-i18n="dummy.currentIdentity">当前身份：</span><strong>{who}</strong></p>
-<p data-i18n="dummy.description">仅用于本地测试，不需要公司账号、密码或 Token。</p><section><button data-identity="alice" data-i18n="dummy.signInAlice">以 Alice 登录</button><button data-identity="bob" data-i18n="dummy.signInBob">以 Bob 登录</button><button data-identity="none" data-i18n="dummy.signOut">退出</button></section>
-<section><label><span data-i18n="dummy.response">模拟响应</span> <select id="fault">{faults}</select></label><button id="apply-fault" data-i18n="dummy.apply">应用</button></section><output id="status"></output>
-<p data-i18n="dummy.jiraExamples">Jira：DEMO-1（公开）、DEMO-2（Alice）、DEMO-3（空态）</p><p data-i18n="dummy.mattermostExamples">Mattermost：{'a'*26}（公开）、{'b'*26}（Alice）</p>''')
+<section><button data-identity="alice" data-i18n="dummy.signInAlice">以 Alice 登录</button><button data-identity="bob" data-i18n="dummy.signInBob">以 Bob 登录</button><button data-identity="none" data-i18n="dummy.signOut">退出</button></section>
+<section><label><span data-i18n="dummy.response">模拟响应</span> <select id="fault">{faults}</select></label><button id="apply-fault" data-i18n="dummy.apply">应用</button></section><output id="status"></output>''')
 
     @app.get(controls + '/style.css')
     async def stylesheet():

@@ -6,9 +6,9 @@ import json
 import sqlite3
 import uuid
 
-from app.errors import StoreError
 from app.schemas import ArchiveDetail, ArchiveList, ArchiveSummary, ArchiveWrite, BoardSnapshot
 from app.events import WriteResult
+from app.store import StoreError
 
 
 def summary(row):

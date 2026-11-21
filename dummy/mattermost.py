@@ -3,8 +3,7 @@ import html
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, Response
 
-from dummy.fixtures import AUTHOR, POSTS, PRIVATE_CHANNEL, PRIVATE_POST, PUBLIC_CHANNEL, PNG, post_data
-from dummy.sessions import document_shell, error, service
+from dummy.sessions import AUTHOR, POSTS, PRIVATE_CHANNEL, PRIVATE_POST, PUBLIC_CHANNEL, PNG, document_shell, error, post_data, service
 
 
 def create_app() -> FastAPI:

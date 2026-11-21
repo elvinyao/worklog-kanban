@@ -4,8 +4,7 @@ import { flushSync } from 'react-dom';
 import { validateConfig } from '../contracts/config';
 import { parseResource } from '../contracts/resource-links';
 import type { PreviewReply, PreviewRequest } from '../contracts/preview-messages';
-import { ExtensionClient } from './extension-client';
-import { TransportError } from './transport-error';
+import { ExtensionClient, TransportError } from './extension-client';
 import './probe.css';
 import {LanguageProvider,useLanguage} from './i18n';
 import type {MessageKey} from './i18n/core';
@@ -81,8 +80,8 @@ function Probe() {
   return <main>
     <header><h1>{t("probe.heading")}</h1><span className="badge">{t("environment.demo")}</span></header>
     <section className="connection"><div><span className={'dot '+(status==='connection.connected'?'online':'')}/><strong role="status">{t(status)}</strong></div><button className="secondary" disabled={status==='connection.connecting'} onClick={()=>{invalidate();setEpoch(value=>value+1);}}>{t("probe.reconnect")}</button></section>
-    <div className="sources"><section className="source"><div className="source-title"><h2>Jira 9.7</h2><a href={config.jiraBaseUrl+'/__dummy/'} target="_blank" rel="noopener noreferrer">{t("probe.demoLogin")}</a></div><label>{t("probe.jiraIssue")}<input aria-label={t("probe.jiraIssue")} value={key} onChange={e=>{invalidate();setKey(e.target.value);}}/></label><p className="hint">{t("probe.jiraExamples")}</p><button disabled={disabled} onClick={()=>void read('jira.preview')}>{t("probe.readJira")}</button></section>
-    <section className="source"><div className="source-title"><h2>Mattermost</h2><a href={config.mattermostBaseUrl+'/__dummy/'} target="_blank" rel="noopener noreferrer">{t("probe.demoLogin")}</a></div><label>{t("probe.messageId")}<input aria-label={t("probe.messageId")} value={post} onChange={e=>{invalidate();setPost(e.target.value);}}/></label><p className="hint">{t("probe.messageExamples")}</p><button disabled={disabled} onClick={()=>void read('mattermost.preview')}>{t("probe.readMattermost")}</button></section></div>
+    <div className="sources"><section className="source"><div className="source-title"><h2>Jira 9.7</h2><a href={config.jiraBaseUrl+'/__dummy/'} target="_blank" rel="noopener noreferrer">{t("probe.demoLogin")}</a></div><label>{t("probe.jiraIssue")}<input aria-label={t("probe.jiraIssue")} value={key} onChange={e=>{invalidate();setKey(e.target.value);}}/></label><button disabled={disabled} onClick={()=>void read('jira.preview')}>{t("probe.readJira")}</button></section>
+    <section className="source"><div className="source-title"><h2>Mattermost</h2><a href={config.mattermostBaseUrl+'/__dummy/'} target="_blank" rel="noopener noreferrer">{t("probe.demoLogin")}</a></div><label>{t("probe.messageId")}<input aria-label={t("probe.messageId")} value={post} onChange={e=>{invalidate();setPost(e.target.value);}}/></label><button disabled={disabled} onClick={()=>void read('mattermost.preview')}>{t("probe.readMattermost")}</button></section></div>
     <section className="preview"><div className="source-title"><h2>{t("probe.currentPreview")}</h2><span className="muted" data-testid="last-success">{lastSuccess?t('preview.lastLoaded',{time:time(lastSuccess)}):t('probe.notLoaded')}</span></div>
       {busy&&<p>{t("probe.loading")}</p>}{inputError&&<p role="alert">{t(inputError)}</p>}
       {result&&!result.ok&&<p role="alert">{t(errors[result.error.code])}</p>}

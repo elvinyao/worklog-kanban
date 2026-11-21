@@ -4,8 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.config import SiteConfig
-from app.resource_links import parse_resource
+from app.config import SiteConfig, parse_resource
 
 DATA = json.loads(Path('tests/fixtures/resource-links.json').read_text())
 CONFIGS = json.loads(Path('tests/fixtures/site-config.json').read_text())
