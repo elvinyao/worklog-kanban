@@ -1,6 +1,8 @@
 {
   "mode": "production",
-  "boardOrigin": "https://board.example.invalid",
+  "focalboardBaseUrl": "https://boards.example.invalid",
+  "kaneoBaseUrl": "https://kaneo.example.invalid",
   "jiraBaseUrl": "https://jira.example.invalid/jira",
-  "mattermostBaseUrl": "https://mattermost.example.invalid"
+  "mattermostBaseUrl": "https://mattermost.example.invalid",
+  "jiraProjectKeys": []
 }

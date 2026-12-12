@@ -8,12 +8,9 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:probe": "node scripts/build.mjs --probe",
     "build:production": "node scripts/build.mjs --production",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/verify.mjs",
-    "generate:api": "node scripts/generate-api.mjs",
-    "generate:api:check": "node scripts/generate-api.mjs --check",
     "test:unit": "vitest run",
     "test:e2e": "playwright test"
   },

@@ -1,6 +1,8 @@
 {
   "mode": "dummy",
-  "boardOrigin": "http://board.localhost:4173",
+  "focalboardBaseUrl": "http://focalboard.localhost:4173",
+  "kaneoBaseUrl": "http://kaneo.localhost:4173",
   "jiraBaseUrl": "http://jira.localhost:4180/jira",
-  "mattermostBaseUrl": "http://mattermost.localhost:4181"
+  "mattermostBaseUrl": "http://mattermost.localhost:4181",
+  "jiraProjectKeys": ["DEMO"]
 }

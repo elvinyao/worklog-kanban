@@ -27,3 +27,24 @@ export function parseResource(kind: string, value: string, config: SiteConfig): 
   }
   throw new Error('Invalid resource');
 }
+
+// Strip harmless query/fragment parts from real-world links while still enforcing
+// strict origin, context path, credential rejection, and identifier validation.
+export function extractResourceFromUrl(rawUrl: string, config: SiteConfig): Resource | null {
+  if (typeof rawUrl !== 'string' || rawUrl.length > 2048) return null;
+  let parsed: URL;
+  try { parsed = new URL(rawUrl); } catch { return null; }
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return null;
+  const clean = parsed.origin + parsed.pathname.replace(/\/$/, '');
+  for (const kind of ['jira', 'mattermost'] as const) {
+    try { return parseResource(kind, clean, config); } catch { /* Try next resource kind. */ }
+  }
+  return null;
+}
+
+// Post IDs identify Mattermost messages across team-link aliases while preserving each link's original URL.
+export function resourceKey(resource: Resource): string {
+  return resource.kind === 'jira'
+    ? resource.url
+    : 'mattermost:' + resource.url.slice(0, -('/' + resource.team + '/pl/' + resource.id).length) + ':' + resource.id;
+}

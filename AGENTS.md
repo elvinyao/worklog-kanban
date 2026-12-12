@@ -2,42 +2,31 @@
 
 ## Project Structure & Module Organization
 
-FastAPI/React/SQLite application with a browser extension. See the [development guide](docs/开发指导.md) for setup, scenarios, and troubleshooting.
+Chromium MV3 browser extension overlaying personal Jira / Mattermost previews onto **Focalboard** and **Kaneo** kanban pages (no self-hosted board backend). See [开发指导](docs/开发指导.md) for setup and workflows.
 
-- `app/`: API, validation, SQLite, migrations, and archives.
-- `src/web/`: components, state, translations, CSS/HTML.
-- `src/extension/`, `src/adapters/`: browser integration and Jira/Mattermost readers.
-- `src/contracts/`, `src/generated/`, `contracts/`: messaging and API definitions.
-- `dummy/`, `src/dummy/`, `src/probe/`: simulated services and probes.
-- `tests/{backend,frontend,e2e}/`, `tests/fixtures/`: tests and fixtures.
-- `tools/`, `scripts/`, `docs/`: tooling and guides; `dist/`: generated builds.
+- `src/extension/`: MV3 service worker (`worker.ts`), isolated content script overlay (`content.ts`, `hosts.ts`, `overlay-ui.ts`), settings & permissions (`settings.ts`, `options.*`), and manifest.
+- `src/adapters/`: Jira REST v2 and Mattermost API v4 read-only HTTP fetchers (`jira.ts`, `mattermost.ts`, `http.ts`).
+- `src/contracts/`: site config (`focalboardBaseUrl`, `kaneoBaseUrl`, `jiraBaseUrl`, `mattermostBaseUrl`, `jiraProjectKeys`), resource parsing, and preview message validation.
+- `src/shared/`: preview state store (`preview-store.ts`), safe Markdown/avatar sanitization (`safe-content.ts`), and i18n (`i18n.ts`, `messages.ts`).
+- `dummy/`, `src/dummy/`: synthetic Focalboard, Kaneo, Jira 9.7, and Mattermost v4 local test servers.
+- `tests/{frontend,backend,e2e}/`, `tests/fixtures/`: Vitest unit tests, pytest dummy/build tests, and Playwright extension E2E tests.
+- `scripts/`, `tools/`, `config/`, `docs/`: Vite build, boundary verification, dev server runner, and documentation.
 
 ## Build, Test, and Development Commands
 
-Run commands from the repository root. Hosts are for inspection/editing; execute project commands through `bash .agent/run.sh`. Never invoke `docker run` directly. Report Docker failures without host fallback. Start services directly through the runner for port mapping; reserve `sh -c` for non-serving compound commands.
+Run commands from the repository root through `bash .agent/run.sh`. Never invoke `docker run` directly or fall back to host execution.
 
 | Command | Purpose |
 | --- | --- |
 | `bash .agent/run.sh python -m tools.sync_deps` | Bootstrap or synchronize locked dependencies. |
-| `bash .agent/run.sh npm run build` | Build development assets before serving/testing. |
-| `bash .agent/run.sh python -m tools.dev` | Serve `http://board.localhost:4173`; no hot reload. |
-| `bash .agent/run.sh npm run check` | Check types, contracts, syntax, boundaries. |
-| `bash .agent/run.sh python -m pytest tests/backend -q` | Run backend tests. |
-| `bash .agent/run.sh npm run test:unit` | Run Vitest tests. |
-| `bash .agent/run.sh npm run test:e2e` | Run Playwright tests. |
-
-## Coding Style & Naming Conventions
-
-Python: four-space indentation, snake_case. Match surrounding TypeScript formatting; use PascalCase components and camelCase functions. Strict TypeScript; no configured formatter/linter. After API changes, run `bash .agent/run.sh npm run generate:api`; commit both outputs without manual edits.
-
-## Testing Guidelines
-
-Use pytest `test_*.py`, Vitest `*.test.ts`, and Playwright `*.spec.ts`. Before E2E: `bash .agent/run.sh npm exec -- playwright install chromium`. Cover interrupted writes, dirty drafts, concurrent edits, and cancellation; no coverage threshold exists. Production tests use temporary bundles. CI runs checks and all suites before publishing; follow the development guide for targeted scenarios.
-
-## Commit & Pull Request Guidelines
-
-Prefer `feat:`, `fix:`, `test:`, `docs:`, and `refactor(i18n):` prefixes found in history. Describe behavior changes, link issues, record checks/unverified scenarios, and include UI screenshots. Review staged changes; exclude unrelated work.
+| `bash .agent/run.sh npm run build` | Build dummy dev extension (`dist/extension-dummy`) and dummy controls. |
+| `bash .agent/run.sh npm run build:production -- --config <file> --output dist/extension` | Build production extension bundle (no dummy assets). |
+| `bash .agent/run.sh python -m tools.dev` | Serve synthetic Focalboard/Kaneo (`:4173`), Jira (`:4180`), Mattermost (`:4181`). |
+| `bash .agent/run.sh npm run check` | Run TypeScript typecheck, Python compile check, and boundary checks. |
+| `bash .agent/run.sh npm run test:unit` | Run Vitest unit tests. |
+| `bash .agent/run.sh python -m pytest tests/backend -q` | Run dummy & build tests. |
+| `bash .agent/run.sh npm run test:e2e` | Run Playwright extension E2E tests. |
 
 ## Security & Configuration
 
-Keep credentials and personal previews out of shared storage/logs; the backend must not fetch Jira/Mattermost content. Use ignored `config/*.local.json`; never commit databases or backups. Commit dependency locks with manifest changes. Keep runtime pins aligned across version files, runner, and Dockerfiles.
+Keep credentials and personal previews out of storage and logs; never bridge preview data over `window.postMessage` to host pages. Use ignored `config/*.local.json` for real site addresses. Keep runtime pins aligned across `.python-version`, `.nvmrc`, `package.json`, `pyproject.toml`, `.agent/run.sh`, and `.agent/Dockerfile`.

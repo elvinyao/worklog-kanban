@@ -1,14 +1,14 @@
 {
- "manifest_version":3,
- "name":"Worklog Kanban Personal Preview",
- "version":"0.3.0",
- "minimum_chrome_version":"102",
- "description":"Read personal Jira and Mattermost previews using this browser session.",
- "background":{"service_worker":"worker.js","type":"module"},
- "options_ui":{"page":"options.html","open_in_tab":true},
- "action":{"default_title":"Worklog · Settings"},
- "permissions":["storage","scripting"],
- "optional_host_permissions":["http://*/*","https://*/*"],
- "host_permissions":[],
- "content_security_policy":{"extension_pages":"script-src 'self'; object-src 'none'"}
+  "manifest_version": 3,
+  "name": "Worklog Personal Preview",
+  "version": "0.4.0",
+  "minimum_chrome_version": "102",
+  "description": "Read personal Jira and Mattermost previews inside Focalboard and Kaneo using this browser session.",
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": { "default_title": "Worklog · Settings" },
+  "permissions": ["storage", "scripting"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "host_permissions": [],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'" }
 }

@@ -1,9 +1,9 @@
-import { exact, parseSites, record, type SiteAddresses, type SiteConfig } from './config';
+import { exact, parseSites, record, type SiteConfig, type SiteSettings } from './config';
 import { JIRA_KEY, POST_ID, TEAM, parseResource } from './resource-links';
 
 type Envelope = {version:1;id:string};
 export type PreviewRequest = Envelope & (
-  {op:'hello';sites?:SiteAddresses} | {op:'jira.preview';key:string} |
+  {op:'hello';sites?:SiteSettings} | {op:'jira.preview';key:string} |
   {op:'mattermost.preview';postId:string;team:string} | {op:'cancel';targetId:string}
 );
 export type PreviewErrorCode = 'login_required'|'unavailable'|'network'|'rate_limited'|'protocol'|'disconnected'|'configuration_mismatch';

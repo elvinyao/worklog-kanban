@@ -68,7 +68,7 @@ if [ "${WORKLOG_DEBUG_NETWORK:-direct}" = proxy ]; then
     esac
     printf -v "$name" '%s' "$value"
   done
-  NO_VALUE="${NO_PROXY:-${no_proxy:-}},localhost,127.0.0.1,::1,.localhost,board.localhost,jira.localhost,mattermost.localhost"
+  NO_VALUE="${NO_PROXY:-${no_proxy:-}},localhost,127.0.0.1,::1,.localhost,focalboard.localhost,kaneo.localhost,jira.localhost,mattermost.localhost"
   NETWORK_BUILD_ARGS+=(--add-host host.docker.internal:host-gateway --secret "id=host_ca,src=$WORKLOG_CA_CERT")
   NETWORK_RUN_ARGS+=(--add-host host.docker.internal:host-gateway -v "$WORKLOG_CA_CERT:/run/worklog-host-ca.crt:ro")
 elif [ "${WORKLOG_DEBUG_NETWORK:-direct}" = direct ]; then
@@ -94,11 +94,8 @@ docker build --quiet "${NETWORK_BUILD_ARGS[@]}" \
   -t "$DEV_IMAGE" "${PROJECT_ROOT}/.agent"
 
 DOCKER_ARGS=(run --rm -i --init)
-if [ "$1" = python ] && { [ "${2:-}" = dist/production/run.py ] || { [ "${2:-}" = -m ] && [ "${3:-}" = tools.dev ]; }; }; then
-  DOCKER_ARGS+=(-p 127.0.0.1:4173:4173)
-  if [ "${3:-}" = tools.dev ]; then
-    DOCKER_ARGS+=(-p 127.0.0.1:4180:4180 -p 127.0.0.1:4181:4181)
-  fi
+if [ "$1" = python ] && [ "${2:-}" = -m ] && [ "${3:-}" = tools.dev ]; then
+  DOCKER_ARGS+=(-p 127.0.0.1:4173:4173 -p 127.0.0.1:4180:4180 -p 127.0.0.1:4181:4181)
 fi
 
 PYTHON_KEY="${PYTHON_IMAGE##*:}"

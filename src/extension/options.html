@@ -1,13 +1,55 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Worklog · Settings</title><link rel="stylesheet" href="options.css"></head>
-<body><main>
- <header><div class="logo" aria-hidden="true">W<span>·</span></div><h1 data-i18n="extension.title"></h1></header>
- <form novalidate>
-  <div class="form-heading"><span id="source" class="badge"></span><a id="open-board" target="_blank" rel="noopener noreferrer" data-i18n="extension.openBoard"></a></div>
-  <div class="field"><label for="boardOrigin" data-i18n="extension.board"></label><input id="boardOrigin" name="boardOrigin" type="url" required maxlength="2048" autocomplete="off" spellcheck="false"></div>
-  <div class="field"><label for="jiraBaseUrl" data-i18n="extension.jira"></label><input id="jiraBaseUrl" name="jiraBaseUrl" type="url" required maxlength="2048" autocomplete="off" spellcheck="false"></div>
-  <div class="field"><label for="mattermostBaseUrl" data-i18n="extension.mattermost"></label><input id="mattermostBaseUrl" name="mattermostBaseUrl" type="url" required maxlength="2048" autocomplete="off" spellcheck="false"></div>
-  <p id="access" class="access"></p><p id="result" role="status" aria-live="polite"></p>
-  <div class="actions"><button type="submit" class="primary" data-i18n="extension.save" disabled></button><button type="button" id="restore" data-i18n="extension.reset" disabled></button><button type="button" id="retry-load" data-i18n="extension.retryLoad" hidden></button></div>
- </form>
-</main><script src="options.js" defer></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Worklog · Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="logo" aria-hidden="true">W<span>·</span></div>
+      <h1 data-i18n="extension.title"></h1>
+    </header>
+    <form novalidate>
+      <div class="form-heading">
+        <span id="source" class="badge"></span>
+        <div class="board-links">
+          <a id="open-focalboard" target="_blank" rel="noopener noreferrer" data-i18n="extension.openFocalboard" hidden></a>
+          <a id="open-kaneo" target="_blank" rel="noopener noreferrer" data-i18n="extension.openKaneo" hidden></a>
+        </div>
+      </div>
+      <div class="field">
+        <label for="focalboardBaseUrl" data-i18n="extension.focalboard"></label>
+        <input id="focalboardBaseUrl" name="focalboardBaseUrl" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://boards.example">
+      </div>
+      <div class="field">
+        <label for="kaneoBaseUrl" data-i18n="extension.kaneo"></label>
+        <input id="kaneoBaseUrl" name="kaneoBaseUrl" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://kaneo.example">
+      </div>
+      <div class="field">
+        <label for="jiraBaseUrl" data-i18n="extension.jira"></label>
+        <input id="jiraBaseUrl" name="jiraBaseUrl" type="url" required maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://jira.example/jira">
+      </div>
+      <div class="field">
+        <label for="mattermostBaseUrl" data-i18n="extension.mattermost"></label>
+        <input id="mattermostBaseUrl" name="mattermostBaseUrl" type="url" required maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://mattermost.example">
+      </div>
+      <div class="field">
+        <label for="jiraProjectKeys" data-i18n="extension.jiraProjectKeys"></label>
+        <input id="jiraProjectKeys" name="jiraProjectKeys" type="text" maxlength="512" autocomplete="off" spellcheck="false" placeholder="DEMO, OPS">
+        <p class="hint" data-i18n="extension.jiraProjectKeysHint"></p>
+      </div>
+      <p id="access" class="access"></p>
+      <p id="result" role="status" aria-live="polite"></p>
+      <div class="actions">
+        <button type="submit" class="primary" data-i18n="extension.save" disabled></button>
+        <button type="button" id="restore" data-i18n="extension.reset" disabled></button>
+        <button type="button" id="retry-load" data-i18n="extension.retryLoad" hidden></button>
+      </div>
+    </form>
+  </main>
+  <script src="options.js" defer></script>
+</body>
+</html>

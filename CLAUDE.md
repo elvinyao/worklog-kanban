@@ -4,18 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要とアーキテクチャ
 
-FastAPI + React + SQLite + Chrome/Edge 拡張機能で構成される共有作業カンバン。
+**Focalboard** および **Kaneo** のカンバン画面に寄生して動作する Chrome/Edge (MV3) 拡張機能。自社製カンバンバックエンドは持たず、各ユーザーのブラウザーセッションで Jira / Mattermost の個人プレビューを Shadow DOM に安全表示する。
 
 ### データフローとセキュリティ境界
-- **共有サーバー (FastAPI + SQLite)**: カンバンの列、カードタイトル、ノート、順序、バージョン、監査ログ、SSE リアルタイム同期のみを保持。
-- **外部連携 (Jira / Mattermost)**: サーバーは外部クレデンシャルや正文を一切保持・プロキシしない。各ユーザーのブラウザ拡張が自身のセッションを使って取得し、プレビューはブラウザ内メモリにのみ展開する。
+- **完全クライアントサイド拡張**: 共有サーバー・データベースなし。サイト設定と任意の Jira プロジェクト接頭辞のみ `chrome.storage.local` (`TRUSTED_CONTEXTS`) に保存。
+- **分離ワールド直結**: `content.ts` は Isolated World で動作し、`chrome.runtime.Port` で `worker.ts` に直結（`window.postMessage` 不使用）。ホストページからプレビュー内容へアクセス不可。
 - **モジュール構成**:
-  - `app/`: FastAPI REST API、バリデーション、SQLite 永続化・マイグレーション、SSE、本番ランナー。
-  - `src/web/`: React 看板 SPA、カード詳細、アーカイブ、多言語対応 (i18n)。
-  - `src/extension/` & `src/adapters/`: ブラウザ拡張バックグラウンド、ページブリッジ、Jira / Mattermost アダプタ。
-  - `src/contracts/` & `src/generated/` & `contracts/`: 通信契約定義と OpenAPI 自動生成 TypeScript クライアント。
-  - `dummy/` & `src/dummy/` & `src/probe/`: ローカル検証用 Jira / Mattermost モックサービスおよび検証用プローブ。
-  - `tools/` & `scripts/`: 開発サーバー管理 (`tools.dev`)、ビルド・検証スクリプト。
+  - `src/extension/`: Service Worker (`worker.ts`)、設定・権限管理 (`settings.ts`, `options.*`)、Focalboard/Kaneo 宿主アダプタ (`hosts.ts`)、Shadow DOM 描画 (`overlay-ui.ts`)、内容スクリプト (`content.ts`)。
+  - `src/adapters/`: Jira REST v2 / Mattermost API v4 読み取り専用アダプタ。
+  - `src/contracts/` & `src/shared/`: サイト設定・リソース解析・メッセージ契約、`PreviewStore`、安全な Markdown/アバター浄化、i18n。
+  - `dummy/` & `src/dummy/`: ローカル検証用 Focalboard / Kaneo / Jira / Mattermost モックサービス。
+  - `tools/` & `scripts/`: 開発サーバー (`tools.dev`)、拡張ビルド (`scripts/build.mjs`)、境界検証 (`tools/verify_boundaries.py`)。
 
 ## 主要開発・検証コマンド
 
@@ -26,17 +25,14 @@ FastAPI + React + SQLite + Chrome/Edge 拡張機能で構成される共有作�
 | --- | --- |
 | 依存関係同期 | `bash .agent/run.sh python -m tools.sync_deps` |
 | 開発ビルド | `bash .agent/run.sh npm run build` |
-| 開発サーバー起動 | `bash .agent/run.sh python -m tools.dev` (看板: `4173`, Jira: `4180`, MM: `4181`) |
+| 本番拡張ビルド | `bash .agent/run.sh npm run build:production -- --config <file> --output dist/extension` |
+| 開発サーバー起動 | `bash .agent/run.sh python -m tools.dev` (Boards: `4173`, Jira: `4180`, MM: `4181`) |
 | 型・構文・境界検証 | `bash .agent/run.sh npm run check` |
 | 型チェック単体 | `bash .agent/run.sh npm run typecheck` |
-| バックエンド全テスト | `bash .agent/run.sh python -m pytest tests/backend -q` |
-| バックエンド単体テスト | `bash .agent/run.sh python -m pytest tests/backend/test_api.py -q` |
-| フロントエンド単体テスト | `bash .agent/run.sh npm run test:unit` |
-| フロント単体テスト (個別) | `bash .agent/run.sh npm run test:unit -- tests/frontend/preview.test.ts` |
+| ダミー/ビルドテスト | `bash .agent/run.sh python -m pytest tests/backend -q` |
+| ユニットテスト | `bash .agent/run.sh npm run test:unit` |
 | E2E テスト (全件) | `bash .agent/run.sh npm run test:e2e` |
-| E2E テスト (個別) | `bash .agent/run.sh npm run test:e2e -- tests/e2e/extension-settings.spec.ts` |
 | Chromium インストール (E2E) | `bash .agent/run.sh npm exec -- playwright install chromium` |
-| API クライアント再生成 | `bash .agent/run.sh npm run generate:api` (API 変更後に実行し両方コミット) |
 
 ---
 
