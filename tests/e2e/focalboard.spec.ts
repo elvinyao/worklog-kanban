@@ -7,7 +7,8 @@ test('Focalboard v7.11.4 overlay: single deduplicated detail panel across dual .
   const page = await alice.newPage();
   await page.goto(focalboard);
 
-  await expect(page.getByTestId('worklog-connection')).toHaveText('个人预览已连接');
+  await expect(page.getByTestId('worklog-connection')).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByTestId('worklog-connection')).toHaveAttribute('aria-label', '已连接');
   const toggle = page.getByRole('switch', { name: '卡片预览' });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('[data-worklog-overlay="card"]')).toHaveCount(0);

@@ -22,6 +22,6 @@ describe('i18n', () => {
     }
     expect(translate('en', 'overlay.cardToggle')).toBe('Card previews');
     expect(translate('ja', 'overlay.cardToggle')).toBe('カードプレビュー');
-    expect(translate('en', 'overlay.count', { count: 3 })).toBe('3 linked');
+    expect(translate('en', 'preview.lastLoaded', { time: '10:00:00' })).toBe('Updated 10:00:00');
   });
 });

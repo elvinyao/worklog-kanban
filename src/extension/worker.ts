@@ -21,7 +21,7 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
   const options = sender.id === chrome.runtime.id
     && sender.url === chrome.runtime.getURL('options.html')
     && (sender.frameId === undefined || sender.frameId === 0);
-  if (message.op !== 'settings.resolve' && !options) return false;
+  if (message.op !== 'settings.resolve' && message.op !== 'settings.open' && !options) return false;
   void (async () => {
     if (message.op === 'settings.resolve') {
       exact(message, ['op']);
@@ -31,6 +31,14 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
       const host = matchHost(sender.url!, config);
       if (!host) throw new Error('Unavailable');
       return { ok: true, config, host };
+    }
+    if (message.op === 'settings.open') {
+      exact(message, ['op']);
+      await settings.state();
+      const config = settings.active;
+      if (!config || !allowedSender(sender, chrome.runtime.id, config)) throw new Error('Unavailable');
+      await chrome.runtime.openOptionsPage();
+      return { ok: true };
     }
     if (message.op === 'settings.get') { exact(message, ['op']); return { ok: true, state: await settings.state() }; }
     if (message.op === 'settings.save') { exact(message, ['op', 'sites']); return { ok: true, state: await settings.save(message.sites) }; }

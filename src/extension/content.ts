@@ -4,7 +4,7 @@ import { browserLanguages, detectLocale } from '../shared/i18n';
 import { PreviewSession, type Connection, type PreviewView } from '../shared/preview-store';
 import { releaseAvatar, releaseAvatars } from '../shared/safe-content';
 import { extractResources, findBoardCards, findDetailTargets, OVERLAY_ATTR } from './hosts';
-import { createShadowHost, renderCardStrip, renderDetailPanel, renderPopover, renderToolbar } from './overlay-ui';
+import { createShadowHost, renderCardStrip, renderDetailPanel, renderPopover, renderToolbar, type ThemeMode } from './overlay-ui';
 
 const PREVIEW_PREF_KEY = 'worklog.cardPreviews';
 
@@ -13,6 +13,26 @@ function readCardPreviewPref(): boolean {
 }
 function writeCardPreviewPref(enabled: boolean): void {
   try { localStorage.setItem(PREVIEW_PREF_KEY, String(enabled)); } catch { /* Non-fatal if storage is blocked. */ }
+}
+
+function detectHostTheme(): ThemeMode {
+  const roots = [document.documentElement, document.body].filter((n): n is HTMLElement => !!n);
+  for (const node of roots) {
+    const attr = (node.dataset.theme ?? node.getAttribute('data-color-scheme') ?? '').toLowerCase();
+    if (attr.includes('dark')) return 'dark';
+    if (attr.includes('light')) return 'light';
+    if (node.classList.contains('dark') || node.classList.contains('dark-theme')) return 'dark';
+  }
+  for (const node of roots) {
+    const bg = getComputedStyle(node).backgroundColor;
+    const rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(bg);
+    if (!rgb) continue;
+    const alpha = rgb[4] === undefined ? 1 : Number(rgb[4]);
+    if (alpha < 0.2) continue;
+    const lum = (0.2126 * Number(rgb[1]) + 0.7152 * Number(rgb[2]) + 0.0722 * Number(rgb[3])) / 255;
+    return lum < 0.45 ? 'dark' : 'light';
+  }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 interface MountedHost {
@@ -33,6 +53,7 @@ class OverlayController {
   private views: ReadonlyMap<string, PreviewView> = new Map();
   private connection: Connection = 'connecting';
   private showCardPreviews = readCardPreviewPref();
+  private theme: ThemeMode = detectHostTheme();
   private toolbar: { host: HTMLDivElement; root: HTMLDivElement } | null = null;
   private details = new Map<Element, MountedHost>();
   private cards = new Map<Element, MountedHost>();
@@ -43,6 +64,8 @@ class OverlayController {
   private scanTimer: ReturnType<typeof setTimeout> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private observer: MutationObserver | null = null;
+  private themeObserver: MutationObserver | null = null;
+  private mediaQuery: MediaQueryList | null = null;
   private disposed = false;
 
   constructor(private config: SiteConfig, private hostKind: HostKind, private onReconnect: () => void) {
@@ -62,6 +85,7 @@ class OverlayController {
 
   start(): void {
     if (this.disposed) return;
+    this.theme = detectHostTheme();
     this.mountToolbar();
     this.session.start();
     this.observer = new MutationObserver(records => {
@@ -75,6 +99,11 @@ class OverlayController {
       if (relevant) this.scheduleScan();
     });
     if (document.body) this.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    this.themeObserver = new MutationObserver(() => this.syncTheme());
+    if (document.documentElement) this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+    if (document.body) this.themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+    this.mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)') ?? null;
+    this.mediaQuery?.addEventListener('change', this.onThemeChange);
     document.addEventListener('input', this.onInput, true);
     document.addEventListener('change', this.onInput, true);
     document.addEventListener('pointerover', this.onPointerOver, true);
@@ -89,9 +118,19 @@ class OverlayController {
 
   private locale = () => detectLocale(browserLanguages());
 
+  private syncTheme(): void {
+    const next = detectHostTheme();
+    if (next === this.theme) return;
+    this.theme = next;
+    if (this.toolbar) this.toolbar.host.dataset.theme = next;
+    if (this.popoverHost) this.popoverHost.host.dataset.theme = next;
+    for (const mounted of this.details.values()) mounted.host.dataset.theme = next;
+    for (const mounted of this.cards.values()) mounted.host.dataset.theme = next;
+  }
+
   private mountToolbar(): void {
     if (this.toolbar || !document.body) return;
-    const created = createShadowHost('toolbar');
+    const created = createShadowHost('toolbar', this.theme);
     this.toolbar = { host: created.host, root: created.root };
     document.body.append(created.host);
     this.renderToolbarOnly();
@@ -99,7 +138,7 @@ class OverlayController {
 
   private renderToolbarOnly(): void {
     if (!this.toolbar) return;
-    renderToolbar(this.toolbar.root, this.hostKind, this.connection, this.showCardPreviews, this.locale(), {
+    renderToolbar(this.toolbar.root, this.connection, this.showCardPreviews, this.locale(), {
       toggleCards: () => {
         this.showCardPreviews = !this.showCardPreviews;
         writeCardPreviewPref(this.showCardPreviews);
@@ -111,6 +150,7 @@ class OverlayController {
         if (this.connection === 'unavailable' || this.connection === 'configuration_mismatch') this.onReconnect();
         else this.session.reconnect();
       },
+      openSettings: () => { void chrome.runtime.sendMessage({ op: 'settings.open' }).catch(() => {}); },
     });
   }
 
@@ -159,7 +199,7 @@ class OverlayController {
       let mounted = this.details.get(target.scanRoot);
       if (!mounted || !mounted.host.isConnected || mounted.host.parentElement !== target.mountTarget) {
         if (mounted) { releaseList(mounted.avatars); mounted.host.remove(); }
-        const created = createShadowHost('detail');
+        const created = createShadowHost('detail', this.theme);
         target.mountTarget.append(created.host);
         mounted = { host: created.host, root: created.root, resources, avatars: [], collapsed: false };
         this.details.set(target.scanRoot, mounted);
@@ -188,7 +228,7 @@ class OverlayController {
         let mounted = this.cards.get(target.scanRoot);
         if (!mounted || !mounted.host.isConnected || mounted.host.parentElement !== target.mountTarget) {
           if (mounted) { releaseList(mounted.avatars); mounted.host.remove(); }
-          const created = createShadowHost('card');
+          const created = createShadowHost('card', this.theme);
           target.mountTarget.append(created.host);
           mounted = { host: created.host, root: created.root, resources, avatars: [] };
           this.cards.set(target.scanRoot, mounted);
@@ -266,7 +306,7 @@ class OverlayController {
     if (!this.hoverTarget || !document.body) return;
     if (!this.hoverTarget.anchor.isConnected) { this.closePopover(); return; }
     if (!this.popoverHost || !this.popoverHost.host.isConnected) {
-      const created = createShadowHost('popover');
+      const created = createShadowHost('popover', this.theme);
       created.host.addEventListener('pointerenter', () => { clearTimeout(this.hoverCloseTimer); });
       created.host.addEventListener('pointerleave', () => { this.scheduleClosePopover(); });
       document.body.append(created.host);
@@ -280,7 +320,7 @@ class OverlayController {
       this.views,
       this.connection,
       this.locale(),
-      { refresh: key => this.session.store.refresh(key), close: () => this.closePopover() },
+      { refresh: key => this.session.store.refresh(key) },
       this.popoverHost.avatars,
     );
   }
@@ -321,6 +361,7 @@ class OverlayController {
     return resource ? { anchor, resource } : null;
   }
 
+  private onThemeChange = () => { this.syncTheme(); };
   private onInput = () => { this.scheduleScan(); };
 
   private onPointerOver = (event: PointerEvent) => {
@@ -370,6 +411,10 @@ class OverlayController {
     clearTimeout(this.hoverCloseTimer);
     this.observer?.disconnect();
     this.observer = null;
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
+    this.mediaQuery?.removeEventListener('change', this.onThemeChange);
+    this.mediaQuery = null;
     document.removeEventListener('input', this.onInput, true);
     document.removeEventListener('change', this.onInput, true);
     document.removeEventListener('pointerover', this.onPointerOver, true);

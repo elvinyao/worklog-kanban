@@ -7,7 +7,11 @@ test('Kaneo v2.52.0 overlay: card box mount, slide-over sheet (?taskId), full-pa
   const page = await alice.newPage();
   await page.goto(kaneo);
 
-  await expect(page.getByTestId('worklog-connection')).toHaveText('个人预览已连接');
+  await expect(page.getByTestId('worklog-connection')).toHaveAttribute('data-state', 'connected');
+  await expect(page.locator('[data-worklog-overlay="toolbar"]')).toHaveAttribute('data-theme', 'light');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await expect(page.locator('[data-worklog-overlay="toolbar"]')).toHaveAttribute('data-theme', 'dark');
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
   // Enable board card previews: mounts INSIDE [data-slot="context-menu-trigger"].bg-board-card;
   // Card 3's own span.font-mono.text-board-id ("DEMO-999") is skipped and NEVER queries Jira.
@@ -47,7 +51,7 @@ test('Kaneo v2.52.0 overlay: card box mount, slide-over sheet (?taskId), full-pa
   await page.getByRole('link', { name: '← Back to board' }).click();
   await page.locator('[data-task-id="2"] .text-board-title').click();
   await expect(sheetDetail.locator('.safe-markdown strong').first()).toHaveText('保留安全格式');
-  await expect(sheetDetail.locator('.hint')).toContainText('内容已截断');
+  await expect(sheetDetail.locator('.hint')).toContainText('已截断');
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
   await expect(sheetDetail.locator('.safe-markdown img')).toHaveCount(0);
   await expect(sheetDetail.locator('.safe-markdown a[href^="javascript:"]')).toHaveCount(0);

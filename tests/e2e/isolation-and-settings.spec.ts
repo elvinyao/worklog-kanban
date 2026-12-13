@@ -17,8 +17,8 @@ test('Alice and Bob see strictly their own permissions; logout and faults clear 
   await bobPage.goto(focalboard);
   await bobPage.locator('[data-card-id="fb-card-2"]').click();
   const bobDetail = bobPage.locator('[data-worklog-overlay="detail"]');
-  await expect(bobDetail.locator('[data-resource-id="DEMO-2"] .error-text')).toHaveText('无权访问或资源不可用');
-  await expect(bobDetail.locator('[data-resource-kind="mattermost"] .error-text')).toHaveText('无权访问或资源不可用');
+  await expect(bobDetail.locator('[data-resource-id="DEMO-2"] .error-text')).toHaveText('无权访问或不可用');
+  await expect(bobDetail.locator('[data-resource-kind="mattermost"] .error-text')).toHaveText('无权访问或不可用');
   await expect(bobDetail).not.toContainText('ALICE_ONLY_MARKER');
 
   // Rate limit preserves stale preview and blocks immediate refresh; logout wipes preview body.
@@ -54,23 +54,23 @@ test('untrusted site receives no injection and options page saves/restores Focal
 
   // Save custom Jira project key prefix (remove DEMO -> OPS) and verify bare DEMO-1 is no longer matched on Kaneo card 1.
   await options.locator('#jiraProjectKeys').fill('OPS');
-  await options.getByRole('button', { name: '保存设置' }).click();
+  await options.getByRole('button', { name: '保存' }).click();
   await expect(options.locator('#result')).toContainText('已保存');
-  await expect(options.locator('#source')).toHaveText('使用个人设置');
+  await expect(options.locator('#source')).toHaveText('自定义');
 
   await options.reload();
   await expect(options.locator('#jiraProjectKeys')).toHaveValue('OPS');
 
   const kaneoPage = await alice.newPage();
   await kaneoPage.goto(kaneo);
-  await expect(kaneoPage.getByTestId('worklog-connection')).toHaveText('个人预览已连接');
+  await expect(kaneoPage.getByTestId('worklog-connection')).toHaveAttribute('data-state', 'connected');
   await kaneoPage.getByRole('switch', { name: '卡片预览' }).click();
   await kaneoPage.waitForTimeout(200);
   await expect(kaneoPage.locator('[data-task-id="1"] [data-worklog-overlay="card"]')).toHaveCount(0);
 
   // Restore deployment defaults and verify DEMO bare key works again after reload.
-  await options.getByRole('button', { name: '恢复部署默认' }).click();
-  await expect(options.locator('#result')).toContainText('已恢复部署默认');
+  await options.getByRole('button', { name: '恢复默认' }).click();
+  await expect(options.locator('#result')).toContainText('已恢复默认');
   await expect(options.locator('#jiraProjectKeys')).toHaveValue('DEMO');
   await kaneoPage.reload();
   await expect(kaneoPage.locator('[data-task-id="1"] [data-worklog-overlay="card"] .jira-summary')).toHaveText('验证个人预览与共享工作记录');

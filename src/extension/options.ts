@@ -10,9 +10,13 @@ import {
 import { browserLanguages, detectLocale, localeTags, messages, translate, type MessageKey } from '../shared/i18n';
 
 const form = document.querySelector<HTMLFormElement>('form')!;
-const buttons = [...document.querySelectorAll<HTMLButtonElement>('button')];
+const saveBtn = document.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+const restoreBtn = document.querySelector<HTMLButtonElement>('#restore')!;
 const retry = document.querySelector<HTMLButtonElement>('#retry-load')!;
 const output = document.querySelector<HTMLElement>('#result')!;
+const accessPill = document.querySelector<HTMLElement>('#access')!;
+const accessText = accessPill.querySelector<HTMLElement>('.pill-text')!;
+const sourcePill = document.querySelector<HTMLElement>('#source')!;
 const openFocalboard = document.querySelector<HTMLAnchorElement>('#open-focalboard')!;
 const openKaneo = document.querySelector<HTMLAnchorElement>('#open-kaneo')!;
 
@@ -29,30 +33,45 @@ function currentInputValue(name: typeof allFields[number]): string {
   return state.config[name] ?? '';
 }
 
+function isDirty(): boolean {
+  return !!state && allFields.some(field => input(field).value !== currentInputValue(field));
+}
+
 function render() {
   const locale = detectLocale(browserLanguages());
   const t = (key: MessageKey) => translate(locale, key);
   document.documentElement.lang = localeTags[locale];
-  document.title = t('extension.title') + ' · Worklog';
+  document.title = t('extension.title');
   for (const element of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     const key = element.dataset.i18n!;
     if (Object.hasOwn(messages, key)) element.textContent = t(key as MessageKey);
   }
-  document.querySelector('#source')!.textContent = state ? t(state.custom ? 'extension.custom' : 'extension.defaults') : '';
-  document.querySelector('#access')!.textContent = state ? t(state.permitted ? 'extension.ready' : 'extension.permissionNeeded') : '';
+  sourcePill.textContent = state ? t(state.custom ? 'extension.custom' : 'extension.defaults') : '';
+  accessPill.hidden = !state;
+  accessPill.dataset.ready = String(!!state?.permitted);
+  accessText.textContent = state ? t(state.permitted ? 'extension.ready' : 'extension.permissionNeeded') : '';
   output.textContent = result ? t(result) : '';
   output.dataset.error = String(error);
-  for (const button of buttons) button.disabled = busy || (button !== retry && !state);
+
+  saveBtn.disabled = busy || !state || (!isDirty() && state.permitted);
+  restoreBtn.disabled = busy || !state || (!state.custom && !isDirty() && state.permitted);
   retry.hidden = !loadFailed;
+  retry.disabled = busy;
   for (const field of allFields) input(field).disabled = busy || !state;
+
+  const openTitle = t('extension.openSite');
   if (state?.config.focalboardBaseUrl) {
     openFocalboard.href = state.config.focalboardBaseUrl;
+    openFocalboard.title = openTitle;
+    openFocalboard.setAttribute('aria-label', openTitle);
     openFocalboard.hidden = false;
   } else {
     openFocalboard.hidden = true;
   }
   if (state?.config.kaneoBaseUrl) {
     openKaneo.href = state.config.kaneoBaseUrl;
+    openKaneo.title = openTitle;
+    openKaneo.setAttribute('aria-label', openTitle);
     openKaneo.hidden = false;
   } else {
     openKaneo.hidden = true;
@@ -81,7 +100,14 @@ async function message(value: unknown) {
 }
 
 window.addEventListener('beforeunload', event => {
-  if (busy || (state && allFields.some(field => input(field).value !== currentInputValue(field)))) event.preventDefault();
+  if (busy || isDirty()) event.preventDefault();
+});
+
+window.addEventListener('keydown', event => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    if (!saveBtn.disabled) void save(false);
+  }
 });
 
 async function load() {
@@ -135,8 +161,9 @@ async function save(reset: boolean) {
   }
 }
 
+for (const field of allFields) input(field).addEventListener('input', () => { result = undefined; render(); });
 form.addEventListener('submit', event => { event.preventDefault(); void save(false); });
-document.querySelector('#restore')!.addEventListener('click', () => { void save(true); });
+restoreBtn.addEventListener('click', () => { void save(true); });
 retry.addEventListener('click', () => { void load(); });
 window.addEventListener('languagechange', render);
 render();

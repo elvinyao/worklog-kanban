@@ -31,11 +31,13 @@ async function worker() {
     status: 'Open',
     comment: null,
   }));
+  const openOptionsPage = vi.fn(async () => {});
   vi.stubGlobal('__SITE_CONFIG__', defaults);
   vi.stubGlobal('chrome', {
     runtime: {
       id: 'extension',
       getURL: (name: string) => 'chrome-extension://extension/' + name,
+      openOptionsPage,
       onConnect: { addListener: (fn: typeof connect) => { connect = fn; } },
       onMessage: { addListener: (fn: typeof message) => { message = fn; } },
     },
@@ -67,7 +69,7 @@ async function worker() {
     } as unknown as chrome.runtime.Port);
     return { send: (data: unknown) => receive(data), replies, disconnect, sender, post };
   }
-  return { port, manage, platform, read, revoke: () => { permissions = false; removed({ origins: ['http://jira.localhost/*'] }); } };
+  return { port, manage, platform, read, openOptionsPage, revoke: () => { permissions = false; removed({ origins: ['http://jira.localhost/*'] }); } };
 }
 
 it('resolves Focalboard and Kaneo senders and rejects untrusted origins', async () => {
@@ -78,6 +80,10 @@ it('resolves Focalboard and Kaneo senders and rejects untrusted origins', async 
   expect(kaneo).toMatchObject({ ok: true, host: 'kaneo' });
   const evil = await h.manage({ op: 'settings.resolve' }, { id: 'extension', origin: 'http://untrusted.localhost:4173', url: 'http://untrusted.localhost:4173/', frameId: 0, tab: { id: 3 } } as chrome.runtime.MessageSender);
   expect(evil).toMatchObject({ ok: false });
+  expect(await h.manage({ op: 'settings.open' }, { id: 'extension', origin: 'http://untrusted.localhost:4173', url: 'http://untrusted.localhost:4173/', frameId: 0, tab: { id: 3 } } as chrome.runtime.MessageSender)).toMatchObject({ ok: false });
+  expect(h.openOptionsPage).not.toHaveBeenCalled();
+  expect(await h.manage({ op: 'settings.open' }, { id: 'extension', origin: 'http://kaneo.localhost:4173', url: 'http://kaneo.localhost:4173/dashboard/workspace/1/project/2/board', frameId: 0, tab: { id: 2 } } as chrome.runtime.MessageSender)).toMatchObject({ ok: true });
+  expect(h.openOptionsPage).toHaveBeenCalledTimes(1);
 });
 
 it('requires a matching handshake before any external read on Focalboard or Kaneo', async () => {
