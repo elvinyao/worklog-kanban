@@ -1,4 +1,4 @@
-"""Synthetic Focalboard and Kaneo pages for local development and E2E tests."""
+"""Synthetic Focalboard (v7.11.4 DOM) and Kaneo (v2.52.0 DOM) pages for local development and E2E tests."""
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
@@ -39,42 +39,54 @@ const CARDS = [
   }},
 ];
 
-const boardEl = document.getElementById('fb-board');
-const modalRoot = document.getElementById('fb-modal-root');
+const boardEl = document.getElementById('mainBoardBody');
+const modalRoot = document.getElementById('focalboard-root-portal');
 
 function openDetail(card) {{
   modalRoot.innerHTML = '';
-  const dialogWrap = document.createElement('div');
-  dialogWrap.className = 'CardDialog';
+  const dialogBack = document.createElement('div');
+  dialogBack.className = 'Dialog dialog-back cardDialog size--medium';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'wrapper';
   const dialog = document.createElement('div');
   dialog.className = 'dialog';
   dialog.setAttribute('role', 'dialog');
-  const detail = document.createElement('div');
-  detail.className = 'CardDetail';
 
-  const head = document.createElement('div');
-  head.className = 'detail-head';
-  const title = document.createElement('h2');
-  title.textContent = card.title;
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = 'Close';
-  close.className = 'close-btn';
+  close.className = 'IconButton dialog__close';
   close.addEventListener('click', () => {{ modalRoot.innerHTML = ''; }});
-  head.append(title, close);
-  detail.append(head);
+  dialog.append(close);
 
+  // Focalboard v7.11.4 renders TWO sibling .CardDetail sections inside div[role="dialog"].dialog.
+  const firstDetail = document.createElement('div');
+  firstDetail.className = 'CardDetail';
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'EditableAreaWrap';
+  const titleArea = document.createElement('textarea');
+  titleArea.className = 'EditableArea Editable title';
+  titleArea.value = card.title;
+  titleWrap.append(titleArea);
+  firstDetail.append(titleWrap);
+
+  const props = document.createElement('div');
+  props.className = 'octo-propertylist CardDetailProperties';
   if (card.propUrl) {{
-    const prop = document.createElement('div');
-    prop.className = 'octo-propertyvalue';
+    const row = document.createElement('div');
+    row.className = 'octo-propertyrow';
+    const val = document.createElement('div');
+    val.className = 'octo-propertyvalue';
     const a = document.createElement('a');
     a.href = card.propUrl;
     a.textContent = card.propUrl;
-    prop.append(a);
-    detail.append(prop);
+    val.append(a);
+    row.append(val);
+    props.append(row);
   }}
-
   if (card.extraInputUrl !== undefined) {{
+    const row = document.createElement('div');
+    row.className = 'octo-propertyrow';
     const label = document.createElement('label');
     label.textContent = 'Extra URL property ';
     const input = document.createElement('input');
@@ -82,45 +94,67 @@ function openDetail(card) {{
     input.id = 'fb-extra-url';
     input.value = card.extraInputUrl;
     label.append(input);
-    detail.append(label);
+    row.append(label);
+    props.append(row);
   }}
+  firstDetail.append(props);
 
+  const secondDetail = document.createElement('div');
+  secondDetail.className = 'CardDetail CardDetail--fullwidth content-blocks';
   const content = document.createElement('div');
-  content.className = 'octo-contentblock';
+  content.className = 'octo-content';
+  const block = document.createElement('div');
+  block.className = 'ContentBlock octo-block';
+  const editor = document.createElement('div');
+  editor.className = 'MarkdownEditor octo-editor';
+  const preview = document.createElement('div');
+  preview.dataset.testid = 'preview-element';
+  preview.className = 'octo-editor-preview';
   const p = document.createElement('p');
   p.textContent = card.notes;
-  content.append(p);
+  preview.append(p);
   for (const link of card.bodyLinks) {{
     const row = document.createElement('p');
     const a = document.createElement('a');
     a.href = link.href;
     a.textContent = link.label;
     row.append(a);
-    content.append(row);
+    preview.append(row);
   }}
-  detail.append(content);
-  dialog.append(detail);
-  dialogWrap.append(dialog);
-  modalRoot.append(dialogWrap);
+  editor.append(preview);
+  block.append(editor);
+  content.append(block);
+  const menu = document.createElement('div');
+  menu.className = 'CardDetailContentsMenu content add-content';
+  secondDetail.append(content, menu);
+
+  dialog.append(firstDetail, secondDetail);
+  wrapper.append(dialog);
+  dialogBack.append(wrapper);
+  modalRoot.append(dialogBack);
 }}
 
 for (const colName of ['Backlog', 'In Progress']) {{
   const col = document.createElement('section');
-  col.className = 'kanbanColumn';
+  col.className = 'octo-board-column';
   const h = document.createElement('h2');
   h.textContent = colName;
   col.append(h);
   for (const card of CARDS.filter(c => c.column === colName)) {{
-    const el = document.createElement('article');
-    el.className = 'KanbanCard octo-card';
+    const el = document.createElement('div');
+    el.className = 'KanbanCard false';
+    el.draggable = true;
     el.dataset.cardId = card.id;
+    const header = document.createElement('div');
+    header.className = 'octo-icontitle';
     const title = document.createElement('div');
-    title.className = 'cardTitle';
+    title.className = 'octo-titletext';
     title.textContent = card.title;
-    el.append(title);
+    header.append(title);
+    el.append(header);
     if (card.propUrl) {{
       const prop = document.createElement('div');
-      prop.className = 'cardProperties';
+      prop.className = 'octo-propertyvalue octo-propertyvalue--readonly';
       const a = document.createElement('a');
       a.href = card.propUrl;
       a.textContent = 'Jira link';
@@ -171,65 +205,112 @@ const TASKS = [
 
 const app = document.getElementById('kaneo-app');
 
-function navigate(path) {{
-  if (location.pathname !== path) history.pushState({{}}, '', path);
+function navigate(pathWithQuery) {{
+  if (location.pathname + location.search !== pathWithQuery) history.pushState({{}}, '', pathWithQuery);
   render();
 }}
 
-function renderTaskBody(container, task) {{
-  const key = document.createElement('span');
-  key.dataset.testid = 'task-key';
-  key.textContent = task.key;
-  const h2 = document.createElement('h2');
-  h2.textContent = task.title;
-  container.append(key, h2);
+function renderSharedTaskColumn(task) {{
+  const col = document.createElement('div');
+  col.className = 'kaneo-detail-column';
 
+  const titleInput = document.createElement('textarea');
+  titleInput.name = 'title';
+  titleInput.dataset.taskAction = 'title';
+  titleInput.value = task.title;
+  col.append(titleInput);
+
+  const descSection = document.createElement('section');
+  descSection.dataset.taskAction = 'description';
+  descSection.className = 'kaneo-tiptap-shell';
+  const content = document.createElement('div');
+  content.className = 'kaneo-tiptap-content';
   const editor = document.createElement('div');
-  editor.className = 'ProseMirror';
+  editor.className = 'tiptap ProseMirror kaneo-tiptap-prose';
   editor.contentEditable = 'true';
   editor.setAttribute('role', 'textbox');
   editor.textContent = task.editorText;
-  container.append(editor);
-
-  const list = document.createElement('div');
-  list.className = 'task-links';
+  content.append(editor);
   for (const link of task.links) {{
     const p = document.createElement('p');
     const a = document.createElement('a');
     a.href = link.href;
     a.textContent = link.label;
     p.append(a);
-    list.append(p);
+    content.append(p);
   }}
-  container.append(list);
+  descSection.append(content);
+  col.append(descSection);
+
+  const activity = document.createElement('section');
+  activity.className = 'kaneo-activity';
+  activity.textContent = 'Activity';
+  col.append(activity);
+  return col;
 }}
 
-function openModal(task) {{
-  const dialog = document.createElement('div');
-  dialog.setAttribute('role', 'dialog');
-  dialog.className = 'kaneo-sheet';
+function renderSheet(task) {{
+  const sheet = document.createElement('div');
+  sheet.setAttribute('role', 'dialog');
+  sheet.dataset.slot = 'sheet-popup';
+  sheet.className = 'kaneo-sheet';
+
+  const topbar = document.createElement('div');
+  topbar.className = 'sheet-head';
+  const keyBtn = document.createElement('button');
+  keyBtn.type = 'button';
+  keyBtn.dataset.slot = 'tooltip-trigger';
+  keyBtn.className = 'font-mono';
+  keyBtn.textContent = task.key;
+  const fullPageBtn = document.createElement('button');
+  fullPageBtn.type = 'button';
+  fullPageBtn.textContent = 'Open full page';
+  fullPageBtn.addEventListener('click', () => navigate(BASE + '/task/' + task.id));
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = 'Close sheet';
-  close.addEventListener('click', () => dialog.remove());
-  dialog.append(close);
-  renderTaskBody(dialog, task);
-  document.body.append(dialog);
+  close.addEventListener('click', () => navigate(BASE + '/board'));
+  topbar.append(keyBtn, fullPageBtn, close);
+
+  const layout = document.createElement('div');
+  layout.className = 'sheet-layout';
+  const scrollCol = document.createElement('div');
+  scrollCol.className = 'sheet-main';
+  scrollCol.append(renderSharedTaskColumn(task));
+  const sidebar = document.createElement('aside');
+  sidebar.className = 'sheet-sidebar';
+  sidebar.textContent = 'Properties';
+  layout.append(scrollCol, sidebar);
+
+  sheet.append(topbar, layout);
+  return sheet;
 }}
 
 function render() {{
   app.innerHTML = '';
+  const main = document.createElement('main');
+  main.dataset.slot = 'sidebar-inset';
+
   const taskMatch = /\\/task\\/([^/]+)$/.exec(location.pathname);
   if (taskMatch) {{
     const task = TASKS.find(t => t.id === taskMatch[1]) || TASKS[0];
-    const main = document.createElement('main');
-    main.dataset.testid = 'task-detail';
+    const view = document.createElement('div');
+    view.dataset.taskView = 'true';
+    const header = document.createElement('header');
     const back = document.createElement('a');
     back.href = BASE + '/board';
     back.textContent = '← Back to board';
     back.addEventListener('click', event => {{ event.preventDefault(); navigate(BASE + '/board'); }});
-    main.append(back);
-    renderTaskBody(main, task);
+    const keyTrigger = document.createElement('button');
+    keyTrigger.type = 'button';
+    keyTrigger.dataset.slot = 'menu-trigger';
+    const keySpan = document.createElement('span');
+    keySpan.className = 'truncate';
+    keySpan.textContent = task.key;
+    keyTrigger.append(keySpan);
+    header.append(back, ' ', keyTrigger);
+    view.append(header, renderSharedTaskColumn(task));
+    main.append(view);
     app.append(main);
     return;
   }}
@@ -238,32 +319,43 @@ function render() {{
   board.className = 'kaneo-board';
   for (const colName of ['todo', 'in-progress']) {{
     const col = document.createElement('section');
-    col.className = 'kaneo-column';
+    col.className = 'bg-board-lane';
     const h = document.createElement('h2');
     h.textContent = colName;
     col.append(h);
     for (const task of TASKS.filter(t => t.column === colName)) {{
-      const card = document.createElement('div');
-      card.dataset.testid = 'task-card';
-      card.dataset.taskId = task.id;
-      card.className = 'rounded border p-3';
+      const sortable = document.createElement('div');
+      sortable.dataset.kaneoSortable = 'true';
+      sortable.dataset.taskId = task.id;
+      sortable.dataset.shortcutSurface = 'true';
+      sortable.setAttribute('role', 'button');
+      sortable.setAttribute('aria-roledescription', 'sortable');
+      sortable.tabIndex = 0;
+
+      const cardBox = document.createElement('div');
+      cardBox.dataset.slot = 'context-menu-trigger';
+      cardBox.className = 'bg-board-card';
       const key = document.createElement('span');
-      key.dataset.testid = 'task-key';
+      key.className = 'truncate font-mono text-[11px] leading-3.5 text-board-id';
       key.textContent = task.key;
-      const titleLink = document.createElement('a');
-      titleLink.href = BASE + '/task/' + task.id;
-      titleLink.textContent = task.title;
-      titleLink.addEventListener('click', event => {{ event.preventDefault(); navigate(BASE + '/task/' + task.id); }});
-      const sheetBtn = document.createElement('button');
-      sheetBtn.type = 'button';
-      sheetBtn.textContent = 'Quick sheet';
-      sheetBtn.addEventListener('click', event => {{ event.stopPropagation(); openModal(task); }});
-      card.append(key, ' ', titleLink, ' ', sheetBtn);
-      col.append(card);
+      const title = document.createElement('div');
+      title.className = 'font-medium text-board-title';
+      title.textContent = task.title;
+      cardBox.append(key, title);
+      sortable.append(cardBox);
+      sortable.addEventListener('click', () => navigate(BASE + '/board?taskId=' + task.id));
+      col.append(sortable);
     }}
     board.append(col);
   }}
-  app.append(board);
+  main.append(board);
+  app.append(main);
+
+  const sheetTaskId = new URLSearchParams(location.search).get('taskId');
+  if (sheetTaskId) {{
+    const task = TASKS.find(t => t.id === sheetTaskId);
+    if (task) document.body.querySelectorAll('[data-slot="sheet-popup"]').forEach(n => n.remove()), app.append(renderSheet(task));
+  }}
 }}
 
 window.addEventListener('popstate', render);
@@ -274,11 +366,15 @@ render();
 STYLE_CSS = '''
 body { font: 14px system-ui, sans-serif; margin: 0; background: #f5f7f9; color: #1d2733; }
 header { padding: 14px 20px; background: #1e2d3b; color: white; font-weight: 700; }
-#fb-board, .kaneo-board { display: grid; grid-template-columns: repeat(2, minmax(260px, 1fr)); gap: 16px; padding: 20px; }
-.kanbanColumn, .kaneo-column { background: #e9eef3; border-radius: 10px; padding: 12px; }
-.KanbanCard, [data-testid="task-card"] { background: white; border: 1px solid #d2dbe4; border-radius: 8px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
-.CardDialog, .kaneo-sheet { position: fixed; inset: 40px; background: white; border: 1px solid #b8c5d0; border-radius: 12px; padding: 20px; overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.22); z-index: 100; }
-main[data-testid="task-detail"] { max-width: 760px; margin: 24px auto; background: white; padding: 24px; border-radius: 12px; border: 1px solid #d2dbe4; }
+#mainBoardBody, .kaneo-board { display: grid; grid-template-columns: repeat(2, minmax(260px, 1fr)); gap: 16px; padding: 20px; }
+.octo-board-column, .bg-board-lane { background: #e9eef3; border-radius: 10px; padding: 12px; }
+.KanbanCard, .bg-board-card { background: white; border: 1px solid #d2dbe4; border-radius: 8px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
+.cardDialog { position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 100; }
+.cardDialog .dialog, .kaneo-sheet { position: fixed; inset: 40px; background: white; border: 1px solid #b8c5d0; border-radius: 12px; padding: 20px; overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.22); z-index: 101; }
+.sheet-layout { display: flex; gap: 16px; }
+.sheet-main { flex: 1; }
+.sheet-sidebar { width: 200px; border-left: 1px solid #e2e8f0; padding-left: 12px; }
+[data-task-view="true"] { max-width: 760px; margin: 24px auto; background: white; padding: 24px; border-radius: 12px; border: 1px solid #d2dbe4; }
 .ProseMirror { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; min-height: 60px; margin: 12px 0; }
 '''
 
@@ -324,7 +420,7 @@ def create_app() -> FastAPI:
         if host == 'focalboard.localhost' or full_path.startswith('focalboard'):
             return _html(
                 'Focalboard Demo',
-                '<header>Focalboard Demo</header><div id="fb-board" class="octo-board"></div><div id="fb-modal-root"></div>',
+                '<header>Focalboard Demo</header><div class="Kanban"><div id="mainBoardBody" class="octo-board-body"></div></div><div id="focalboard-root-portal"></div>',
                 '/assets/focalboard.js',
             )
         if host == 'kaneo.localhost' or full_path.startswith('kaneo'):

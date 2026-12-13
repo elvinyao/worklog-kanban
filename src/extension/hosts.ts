@@ -5,14 +5,32 @@ export const OVERLAY_ATTR = 'data-worklog-overlay';
 const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}>'"]+$/;
 const SKIP_TEXT_ANCESTOR = `script,style,noscript,template,[${OVERLAY_ATTR}]`;
-const KANEO_OWN_KEY_SELECTOR = '[data-testid="task-key"],[data-kaneo-task-key],.task-key';
 
-const FOCALBOARD_DETAIL_SELECTOR = '.CardDetail,.CardDialog .dialog,[data-testid="card-detail"],.octo-card-detail';
+// Verified against real Kaneo v2.52.0 (board card key, sheet header key, full-page breadcrumb key) + legacy test hooks.
+const KANEO_OWN_KEY_SELECTOR = [
+  'span.font-mono.text-board-id',
+  '[data-slot="sheet-popup"] button[data-slot="tooltip-trigger"].font-mono',
+  '[data-task-view="true"] header button[data-slot="menu-trigger"]',
+  '[data-testid="task-key"]',
+  '[data-kaneo-task-key]',
+  '.task-key',
+].join(',');
+
+// Verified against real Focalboard v7.11.4: a single cardDialog .dialog wraps TWO sibling .CardDetail sections.
+const FOCALBOARD_DIALOG_SELECTOR = '.cardDialog [role="dialog"].dialog,.CardDialog .dialog,.cardDialog .dialog';
+const FOCALBOARD_DETAIL_FALLBACK = '.CardDetail,[data-testid="card-detail"],.octo-card-detail';
 const FOCALBOARD_CARD_SELECTOR = '.KanbanCard,.kanbanCard,.octo-card,[data-testid="kanban-card"],[data-card-id]';
 
-const KANEO_DIALOG_SELECTOR = '[data-testid="task-detail"],[data-kaneo-task-detail],[role="dialog"]';
-const KANEO_PAGE_DETAIL_SELECTOR = '[data-testid="task-detail"],[data-kaneo-task-detail],main,[role="main"]';
-const KANEO_CARD_SELECTOR = '[data-testid="task-card"],[data-task-id],.task-card,[data-rbd-draggable-id],[aria-roledescription="sortable"]';
+// Verified against real Kaneo v2.52.0: slide-over sheet ([data-slot="sheet-popup"]) & full-page ([data-task-view="true"]).
+const KANEO_SHEET_SELECTOR = '[role="dialog"][data-slot="sheet-popup"],[data-testid="task-detail"],[data-kaneo-task-detail]';
+const KANEO_DIALOG_FALLBACK = '[role="dialog"]';
+const KANEO_PAGE_DETAIL_SELECTOR = '[data-task-view="true"],[data-testid="task-detail"],[data-kaneo-task-detail],main[data-slot="sidebar-inset"],main,[role="main"]';
+const KANEO_CARD_SELECTOR = '[data-kaneo-sortable="true"][data-task-id],[data-task-id],[data-testid="task-card"],.task-card,[data-rbd-draggable-id],[aria-roledescription="sortable"]';
+
+export interface MountTarget {
+  scanRoot: Element;
+  mountTarget: Element;
+}
 
 export function isOwnKeyElement(element: Element | null, host: HostKind): boolean {
   if (!element || host !== 'kaneo') return false;
@@ -102,36 +120,64 @@ function isVisibleElement(el: Element): boolean {
   return true;
 }
 
-export function findDetailContainers(doc: Document, host: HostKind, pathname: string): Element[] {
-  if (host === 'focalboard') {
-    const matches = [...doc.querySelectorAll(FOCALBOARD_DETAIL_SELECTOR)].filter(el => !el.closest(`[${OVERLAY_ATTR}]`) && isVisibleElement(el));
-    return innermost(matches);
-  }
-  const dialogs = [...doc.querySelectorAll(KANEO_DIALOG_SELECTOR)].filter(el => !el.closest(`[${OVERLAY_ATTR}]`) && isVisibleElement(el));
-  if (dialogs.length) return innermost(dialogs);
-  if (/\/task\/[^/]+/.test(pathname)) {
-    const pages = [...doc.querySelectorAll(KANEO_PAGE_DETAIL_SELECTOR)].filter(el => !el.closest(`[${OVERLAY_ATTR}]`) && isVisibleElement(el));
-    return innermost(pages);
-  }
-  return [];
+function focalboardMount(scanRoot: Element): Element {
+  const blocks = scanRoot.querySelector('.CardDetail.content-blocks');
+  if (blocks) return blocks;
+  const details = scanRoot.querySelectorAll('.CardDetail');
+  return details.length ? details[details.length - 1]! : scanRoot;
 }
 
-export function findBoardCards(doc: Document, host: HostKind, pathname: string, detailContainers: readonly Element[]): Element[] {
-  const insideDetail = (el: Element) => detailContainers.some(container => container.contains(el));
+function kaneoDetailMount(scanRoot: Element): Element {
+  // Mount inside the scrollable content column below Description/Subtasks/Activity (avoids breaking flex-row sheet layout).
+  const description = scanRoot.querySelector('[data-task-action="description"]');
+  if (description?.parentElement && scanRoot.contains(description.parentElement)) return description.parentElement;
+  return scanRoot;
+}
+
+export function findDetailTargets(doc: Document, host: HostKind, pathname: string): MountTarget[] {
+  if (host === 'focalboard') {
+    const dialogs = [...doc.querySelectorAll(FOCALBOARD_DIALOG_SELECTOR)].filter(el => !el.closest(`[${OVERLAY_ATTR}]`) && isVisibleElement(el));
+    if (dialogs.length) {
+      return outermost(dialogs).map(scanRoot => ({ scanRoot, mountTarget: focalboardMount(scanRoot) }));
+    }
+    const fallback = [...doc.querySelectorAll(FOCALBOARD_DETAIL_FALLBACK)].filter(el => !el.closest(`[${OVERLAY_ATTR}]`) && isVisibleElement(el));
+    return innermost(fallback).map(scanRoot => ({ scanRoot, mountTarget: scanRoot }));
+  }
+
+  const candidates = [
+    ...doc.querySelectorAll(`${KANEO_SHEET_SELECTOR},${KANEO_DIALOG_FALLBACK},[data-task-view="true"]`),
+  ].filter(el => !el.closest(`[${OVERLAY_ATTR}]`) && isVisibleElement(el));
+  if (!candidates.some(el => el.matches('[data-task-view="true"]')) && /\/task\/[^/]+/.test(pathname)) {
+    candidates.push(
+      ...[...doc.querySelectorAll(KANEO_PAGE_DETAIL_SELECTOR)].filter(el => !el.closest(`[${OVERLAY_ATTR}]`) && isVisibleElement(el)),
+    );
+  }
+  return innermost([...new Set(candidates)]).map(scanRoot => ({ scanRoot, mountTarget: kaneoDetailMount(scanRoot) }));
+}
+
+export function findBoardCards(doc: Document, host: HostKind, pathname: string, detailTargets: readonly MountTarget[]): MountTarget[] {
+  const insideDetail = (el: Element) => detailTargets.some(target => target.scanRoot.contains(el));
   if (host === 'focalboard') {
     const cards = [...doc.querySelectorAll(FOCALBOARD_CARD_SELECTOR)].filter(
       el => !el.closest(`[${OVERLAY_ATTR}]`) && !insideDetail(el) && isVisibleElement(el),
     );
-    return outermost(cards);
+    return outermost(cards).map(scanRoot => ({ scanRoot, mountTarget: scanRoot }));
   }
-  if (/\/task\/[^/]+/.test(pathname) && detailContainers.length) return [];
+  if (/\/task\/[^/]+/.test(pathname) && detailTargets.length) return [];
   const primary = [...doc.querySelectorAll(KANEO_CARD_SELECTOR)].filter(
     el => !el.closest(`[${OVERLAY_ATTR}]`) && !insideDetail(el) && isVisibleElement(el),
   );
-  if (primary.length) return outermost(primary);
-  // Fallback for Tailwind-only Kaneo cards identified by task links.
+  if (primary.length) {
+    return outermost(primary).map(scanRoot => ({
+      scanRoot,
+      mountTarget: scanRoot.querySelector('[data-slot="context-menu-trigger"]') ?? scanRoot,
+    }));
+  }
   const linked = [...doc.querySelectorAll<HTMLAnchorElement>('a[href*="/task/"]')]
     .filter(a => !a.closest(`[${OVERLAY_ATTR}]`) && !insideDetail(a) && isVisibleElement(a))
     .map(a => a.closest('[draggable="true"],[role="button"],article,li') ?? a);
-  return outermost([...new Set(linked)]);
+  return outermost([...new Set(linked)]).map(scanRoot => ({
+    scanRoot,
+    mountTarget: scanRoot.querySelector('[data-slot="context-menu-trigger"]') ?? scanRoot,
+  }));
 }

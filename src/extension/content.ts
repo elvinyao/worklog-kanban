@@ -3,7 +3,7 @@ import { extractResourceFromUrl, resourceKey, type Resource } from '../contracts
 import { browserLanguages, detectLocale } from '../shared/i18n';
 import { PreviewSession, type Connection, type PreviewView } from '../shared/preview-store';
 import { releaseAvatar, releaseAvatars } from '../shared/safe-content';
-import { extractResources, findBoardCards, findDetailContainers, OVERLAY_ATTR } from './hosts';
+import { extractResources, findBoardCards, findDetailTargets, OVERLAY_ATTR } from './hosts';
 import { createShadowHost, renderCardStrip, renderDetailPanel, renderPopover, renderToolbar } from './overlay-ui';
 
 const PREVIEW_PREF_KEY = 'worklog.cardPreviews';
@@ -150,19 +150,19 @@ class OverlayController {
       this.mountToolbar();
     }
 
-    const detailContainers = findDetailContainers(document, this.hostKind, location.pathname);
+    const detailTargets = findDetailTargets(document, this.hostKind, location.pathname);
     const activeDetails = new Set<Element>();
-    for (const container of detailContainers) {
-      const resources = extractResources(container, this.config, this.hostKind);
+    for (const target of detailTargets) {
+      const resources = extractResources(target.scanRoot, this.config, this.hostKind);
       if (!resources.length) continue;
-      activeDetails.add(container);
-      let mounted = this.details.get(container);
-      if (!mounted || !mounted.host.isConnected) {
+      activeDetails.add(target.scanRoot);
+      let mounted = this.details.get(target.scanRoot);
+      if (!mounted || !mounted.host.isConnected || mounted.host.parentElement !== target.mountTarget) {
         if (mounted) { releaseList(mounted.avatars); mounted.host.remove(); }
         const created = createShadowHost('detail');
-        container.append(created.host);
+        target.mountTarget.append(created.host);
         mounted = { host: created.host, root: created.root, resources, avatars: [], collapsed: false };
-        this.details.set(container, mounted);
+        this.details.set(target.scanRoot, mounted);
         changed = true;
       } else if (!this.sameResources(mounted.resources, resources)) {
         mounted.resources = resources;
@@ -180,18 +180,18 @@ class OverlayController {
 
     const activeCards = new Set<Element>();
     if (this.showCardPreviews) {
-      const boardCards = findBoardCards(document, this.hostKind, location.pathname, detailContainers);
-      for (const card of boardCards) {
-        const resources = extractResources(card, this.config, this.hostKind, 10);
+      const boardCards = findBoardCards(document, this.hostKind, location.pathname, detailTargets);
+      for (const target of boardCards) {
+        const resources = extractResources(target.scanRoot, this.config, this.hostKind, 10);
         if (!resources.length) continue;
-        activeCards.add(card);
-        let mounted = this.cards.get(card);
-        if (!mounted || !mounted.host.isConnected) {
+        activeCards.add(target.scanRoot);
+        let mounted = this.cards.get(target.scanRoot);
+        if (!mounted || !mounted.host.isConnected || mounted.host.parentElement !== target.mountTarget) {
           if (mounted) { releaseList(mounted.avatars); mounted.host.remove(); }
           const created = createShadowHost('card');
-          card.append(created.host);
+          target.mountTarget.append(created.host);
           mounted = { host: created.host, root: created.root, resources, avatars: [] };
-          this.cards.set(card, mounted);
+          this.cards.set(target.scanRoot, mounted);
           changed = true;
         } else if (!this.sameResources(mounted.resources, resources)) {
           mounted.resources = resources;
